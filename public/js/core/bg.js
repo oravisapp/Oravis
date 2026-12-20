@@ -57,10 +57,10 @@ export function startBackground(canvas) {
   let intensity = 1; // pages can soften the field
   const t0 = performance.now();
 
-  // Brightness buckets: dot radius grows with intensity (halftone), colour stays a cool lavender grey.
+  // Brightness buckets: dot radius grows with intensity (halftone), colour runs from the logo's cool grey to its lavender white.
   const fills = Array.from({ length: BUCKETS }, (_, k) => {
     const v = (k + 1) / BUCKETS;
-    return `rgba(${Math.round(178 + v * 12)},${Math.round(184 + v * 14)},${Math.round(226 + v * 8)},${(0.16 + v * 0.16).toFixed(3)})`;
+    return `rgba(${Math.round(184 + v * 54)},${Math.round(188 + v * 52)},${Math.round(207 + v * 43)},${(0.16 + v * 0.16).toFixed(3)})`;
   });
   const radius = Array.from({ length: BUCKETS }, (_, k) => 0.6 + ((k + 1) / BUCKETS) * 1.75);
 

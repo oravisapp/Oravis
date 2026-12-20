@@ -203,7 +203,7 @@ export default async function render(root, { query, isCurrent }) {
       const parts = [
         ['Robinhood Chain ETH', t.walletUsd, 'var(--accent)', t.w ? `${t.w.balanceEth.toFixed(4)} ETH` : 'RPC error'],
         ['Outcome positions', t.outVal, 'var(--violet)', plural(t.pos.length, 'position')],
-        ['Perp account', t.perpVal, 'var(--info)', plural(t.perps.length, 'position')],
+        ['Perp account', t.perpVal, 'var(--muted)', plural(t.perps.length, 'position')],
       ];
       const sum = parts.reduce((s, p) => s + Math.max(0, p[1]), 0);
       const w = t.w;

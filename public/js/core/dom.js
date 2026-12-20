@@ -90,13 +90,14 @@ export function every(ms, fn, immediate = true) {
   return () => { stopped = true; clearTimeout(timer); };
 }
 
-/** Stable pastel gradient avatar from an address. */
+/** Stable cool-grey gradient avatar from an address, in the logo's lavender white to grey range. */
 export function avatarStyle(seed = '') {
   let x = 0;
   for (const c of String(seed).toLowerCase()) x = (x * 31 + c.charCodeAt(0)) >>> 0;
-  const h1 = x % 360;
-  const h2 = (h1 + 40 + ((x >> 8) % 80)) % 360;
-  return `background:linear-gradient(135deg,hsl(${h1} 80% 72%),hsl(${h2} 75% 58%))`;
+  const angle = x % 360;
+  const l1 = 80 + ((x >> 8) % 13);
+  const l2 = 52 + ((x >> 16) % 18);
+  return `background:linear-gradient(${angle}deg,hsl(229 30% ${l1}%),hsl(229 14% ${l2}%))`;
 }
 
 export function avatar(address, label, size = '') {

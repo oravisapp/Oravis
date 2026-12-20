@@ -40,7 +40,7 @@ export function legBtn(b, o) {
 }
 
 const timeTag = (b) => {
-  if (b.live && !b.ended) return `<span class="tag no" style="height:19px">${b.score ? `LIVE ${esc(b.score)}` : 'LIVE'}</span>`;
+  if (b.live && !b.ended) return `<span class="tag acc" style="height:19px">${b.score ? `LIVE ${esc(b.score)}` : 'LIVE'}</span>`;
   const l = endLabel(b);
   return l ? `<span>${esc(l)}</span>` : '';
 };
@@ -63,7 +63,7 @@ function card1x2(b) {
   const os = outcomesOf(b);
   const m = b.markets[0];
   const [home, , away] = os;
-  const colors = ['var(--info)', 'var(--dim)', 'var(--no)'];
+  const colors = ['var(--accent)', 'var(--dim)', 'var(--violet)'];
   return `<div class="card mk-card" data-board="${esc(b.id)}">
     ${head(b, `<span class="mono muted">${usd(b.vol24)} Vol</span>`)}
     <div class="match-sides"><a class="tm" href="/markets/${esc(b.id)}">${esc(home.label)}</a><span class="mono dim" style="font-size:11px">1X2</span><a class="tm r" href="/markets/${esc(b.id)}">${esc(away.label)}</a></div>
@@ -80,7 +80,7 @@ function cardMatch(b) {
     ${head(b)}
     <div class="mcard-t"><a class="ttl" href="/markets/${esc(b.id)}">${esc(b.title)}</a><span class="dim" style="margin-top:3px">${icon('ext')}</span></div>
     <div class="mk-dual"><div class="row mono"><span>${esc(os[0].abbr)} <span ${pxAttr(os[0])} data-fmt="pct">${pct(os[0].price)}</span></span><span class="sp"></span><span><span ${pxAttr(os[1])} data-fmt="pct">${pct(os[1].price)}</span> ${esc(os[1].abbr)}</span></div>
-      <div class="bar split thick"><i style="width:${(os[0].price * 100).toFixed(1)}%;background:var(--info)" data-w="${esc(os[0].marketId)}:0"></i><i style="flex:1;background:var(--no)"></i></div></div>
+      <div class="bar split thick"><i style="width:${(os[0].price * 100).toFixed(1)}%;background:var(--accent)" data-w="${esc(os[0].marketId)}:0"></i><i style="flex:1;background:var(--dim)"></i></div></div>
     <div class="olist">${os.map((o) => `<div class="orow"><span class="on"><span class="ellipsis">${esc(o.label)}</span></span><span class="pct" ${pxAttr(o)} data-fmt="pct">${pct(o.price)}</span><a class="px" href="${esc(m.url)}" target="_blank" rel="noopener" title="Trade on source venue" ${pxAttr(o)}>${cents(o.price)}</a>${legBtn(b, o)}</div>`).join('')}</div>
     ${foot(b, esc((m.sportsType || 'moneyline').replace(/_/g, ' ')))}
   </div>`;

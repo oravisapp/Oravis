@@ -50,7 +50,7 @@ export default async function render(root, { params, isCurrent }) {
         <div class="card md-head">
           ${mimg(board.image, 'lg')}
           <div class="grow">
-            <div class="md-meta"><span class="tag">${esc(board.league || board.category || 'Market')}</span>${board.live && !board.ended ? `<span class="tag no">LIVE${board.score ? ` ${esc(board.score)}` : ''}</span>` : ''}<span>${esc(endLabel(board))}</span>${board.endDate ? `<span class="dim">·</span><span>${board.category === 'Sports' ? 'Start' : 'Ends'} ${esc(dateUTC(board.endDate))}</span>` : ''}</div>
+            <div class="md-meta"><span class="tag">${esc(board.league || board.category || 'Market')}</span>${board.live && !board.ended ? `<span class="tag acc">LIVE${board.score ? ` ${esc(board.score)}` : ''}</span>` : ''}<span>${esc(endLabel(board))}</span>${board.endDate ? `<span class="dim">·</span><span>${board.category === 'Sports' ? 'Start' : 'Ends'} ${esc(dateUTC(board.endDate))}</span>` : ''}</div>
             <h1>${esc(headline)}</h1>
             <div class="md-meta"><span>${usd(board.vol24)} 24h Vol</span><span class="dim">·</span><span>${usd(board.liquidity)} Liquidity</span>${Number.isFinite(board.change24Pct) && board.change24Pct ? `<span class="dim">·</span><span class="${chgClass(board.change24Pct)}">${chg(board.change24Pct)} 24h</span>` : ''}<span class="sp"></span><a class="btn sm" href="${esc(market.url)}" target="_blank" rel="noopener">Trade on source venue ${icon('ext')}</a></div>
           </div>

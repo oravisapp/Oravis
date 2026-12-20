@@ -254,7 +254,7 @@ a.cf.fd-cflink svg { width: 15px; height: 15px; }
 .pt-unit { font-size: 12px; letter-spacing: 0.1em; }
 .pt-reb { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; justify-content: flex-end; }
 .pt-reb b { font-size: 13px; font-weight: 600; }
-.pt-bar > i { background: linear-gradient(90deg, var(--accent-2), var(--accent)); box-shadow: 0 0 10px rgba(197, 242, 58, 0.35); }
+.pt-bar > i { background: linear-gradient(90deg, var(--accent-2), var(--accent)); box-shadow: 0 0 10px rgba(238, 240, 250, 0.35); }
 .pt-ladder-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .pt-tl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pt-tl b { font-weight: 500; font-size: 13px; color: var(--text-2); }
@@ -333,7 +333,7 @@ a.cf.fd-cflink svg { width: 15px; height: 15px; }
 .bd-msel option, .bd-msel optgroup { background: #0b0d18; color: var(--text); }
 #bdSide .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
 #bdSide .seg button { justify-content: center; font-family: var(--mono); font-size: 12px; }
-#bdSide .seg button.on:first-child { color: var(--yes); background: var(--yes-soft); box-shadow: inset 0 0 0 1px rgba(197, 242, 58, 0.3); }
+#bdSide .seg button.on:first-child { color: var(--yes); background: var(--yes-soft); box-shadow: inset 0 0 0 1px rgba(238, 240, 250, 0.3); }
 #bdSide .seg button.on:last-child { color: var(--no); background: var(--no-soft); box-shadow: inset 0 0 0 1px rgba(255, 92, 124, 0.3); }
 .bd-prev { display: flex; flex-direction: column; gap: 10px; }
 .bd-pvh { gap: 12px; align-items: flex-start; }
