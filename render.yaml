@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: oravis
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: TOKEN_CA
+        sync: false
+      - key: X_URL
+        sync: false
+      - key: X_HANDLE
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+    disk:
+      name: oravis-data
+      mountPath: /var/data
+      sizeGB: 1

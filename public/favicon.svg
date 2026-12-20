@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="oravis-iris" x1="20" y1="20" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ecff8f"/>
+      <stop offset="1" stop-color="#9ccf12"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 32C12.5 19.5 21.5 13 32 13s19.5 6.5 27 19c-7.5 12.5-16.5 19-27 19S12.5 44.5 5 32Z" stroke="#eef0fa" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M32 4v5M15 8.5l2.6 4.3M49 8.5l-2.6 4.3" stroke="#eef0fa" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="11.5" fill="url(#oravis-iris)"/>
+  <circle cx="32" cy="32" r="4.6" fill="#07080f"/>
+  <circle cx="36" cy="27.8" r="2.1" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-landing="0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Oravis · Agentic Prediction Markets</title>
+  <meta name="description" content="Oravis is an agentic prediction-market terminal built on Robinhood Chain: live outcome books, arbitrage scans, parlays, perp hedges and an MCP server for AI agents.">
+  <meta name="theme-color" content="#07080f">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Oravis">
+  <meta property="og:title" content="Oravis · Agentic Prediction Markets">
+  <meta property="og:description" content="Command live outcomes. Scan arbitrage, compose multi-leg parlays and hedge perps across live books, built on Robinhood Chain.">
+  <meta property="og:image" content="/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Oravis · Agentic Prediction Markets">
+  <meta name="twitter:description" content="Command live outcomes. Scan arbitrage, compose multi-leg parlays and hedge perps across live books, built on Robinhood Chain.">
+  <meta name="twitter:image" content="/img/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/pages-markets.css">
+  <link rel="stylesheet" href="/css/pages-a.css">
+  <link rel="stylesheet" href="/css/pages-b.css">
+  <link rel="stylesheet" href="/css/pages-c.css">
+  <link rel="modulepreload" href="/js/app.js">
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="loader" role="status" aria-label="Loading">
+    <div class="loader-in">
+      <img src="/img/logo.svg" alt="">
+      <div class="loader-name">Oravis</div>
+      <div class="loader-tag">Agentic Prediction Markets</div>
+      <div class="loader-bar"><i></i></div>
+    </div>
+  </div>
+  <div id="root"></div>
+  <noscript><div style="padding:40px;text-align:center;color:#babed4;font-family:sans-serif">Oravis needs JavaScript to stream live markets.</div></noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

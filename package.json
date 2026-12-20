@@ -1,0 +1,22 @@
+{
+  "name": "oravis",
+  "version": "1.0.0",
+  "description": "Oravis - agentic prediction markets terminal built on Robinhood Chain. Live outcome books, whale radar, arbitrage, parlays, MCP server.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
+    "compression": "^1.8.2",
+    "express": "^4.22.3",
+    "geist": "^1.10.0"
+  }
+}
