@@ -7,6 +7,7 @@ import { usd, cents, pct, num, ago, left } from '../core/format.js';
 import { renderBlocks, mimg } from '../core/blocks.js';
 import { slipLegs, toggleLeg, inSlip, onSlip } from '../core/slip.js';
 import { toast, toastErr } from '../core/overlay.js';
+import { appUrl } from '../core/router.js';
 
 export const title = 'Agents';
 
@@ -355,7 +356,7 @@ export default async function render(root, { query, isCurrent }) {
       if (l) toggleLeg(l);
     }),
     on(root, 'click', '[data-share]', async (e, b) => {
-      await copyText(`${location.origin}/agents?signal=${encodeURIComponent(b.dataset.share)}`);
+      await copyText(appUrl(`/agents?signal=${encodeURIComponent(b.dataset.share)}`));
       toast('Link to this call copied');
     }),
     on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); await Promise.all([loadSignals(), loadMarks()]); b.classList.remove('loading'); }),

@@ -7,6 +7,7 @@ import { pageHead, stat, seg, setSeg, empty, skel, skelRows, connectGate } from 
 import { toast, toastErr } from '../core/overlay.js';
 import { num, ago, dateUTC, shortAddr, eth } from '../core/format.js';
 import { pl, postsHTML, wirePosts, composerHTML, wireComposer, viewerAddr, cachedPost } from './feed.js';
+import { appUrl } from '../core/router.js';
 
 export const title = 'My Profile';
 
@@ -192,7 +193,7 @@ function mount(root, a, alive) {
         <div class="sub">${t.next ? `${num(Math.ceil(toNext))} pts to ${esc(t.next.name)}` : 'Top tier reached'}</div>
         <div class="divider" style="margin:2px 0"></div>
         <div class="lbl">Your referral link</div>
-        <div class="pf-ref"><span class="mono ellipsis">${esc(location.host)}/points?ref=${esc(p.referralCode)}</span><button type="button" class="btn xs" data-copy-ref="${esc(p.referralCode)}">${icon('copy')}Copy</button></div>
+        <div class="pf-ref"><span class="mono ellipsis">${esc(appUrl(`/points?ref=${p.referralCode}`).replace(/^[a-z]+:\/\//, ''))}</span><button type="button" class="btn xs" data-copy-ref="${esc(p.referralCode)}">${icon('copy')}Copy</button></div>
         <div class="sub">Code <b class="mono" style="color:var(--text-2)">${esc(p.referralCode)}</b> · ${num(p.referees)} referred · you earn 10% of their base points, they get a +5% boost.</div>
         <a class="btn sm block" href="/points">Points breakdown ${icon('arrowR')}</a>
       </div>`;
@@ -264,7 +265,7 @@ function mount(root, a, alive) {
     } catch (err) { toastErr(err); } finally { btn.classList.remove('loading'); }
   }));
   offs.push(on(root, 'click', '[data-copy-addr]', async (e, b) => { await copyText(b.dataset.copyAddr); toast('Address copied'); }));
-  offs.push(on(root, 'click', '[data-copy-ref]', async (e, b) => { await copyText(`${location.origin}/points?ref=${b.dataset.copyRef}`); toast('Referral link copied'); }));
+  offs.push(on(root, 'click', '[data-copy-ref]', async (e, b) => { await copyText(appUrl(`/points?ref=${b.dataset.copyRef}`)); toast('Referral link copied'); }));
   const onUser = () => { if (alive()) { paintNotice(); paintComposer(); paintId(); } };
   offs.push(sub('user', onUser));
 

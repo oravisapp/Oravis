@@ -7,6 +7,7 @@ import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { openConnect, CHAIN } from '../core/wallet.js';
 import { usd, usdFull, num, pct, cents, gwei, shortAddr, mult } from '../core/format.js';
 import { mimg } from '../core/blocks.js';
+import { routePath } from '../core/router.js';
 
 const DESKS = {
   '/dark-pool': {
@@ -56,7 +57,7 @@ const DESKS = {
   },
 };
 
-export const title = () => (DESKS[location.pathname.replace(/\/+$/, '')] || DESKS['/dark-pool']).title;
+export const title = () => (DESKS[routePath().replace(/\/+$/, '')] || DESKS['/dark-pool']).title;
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 

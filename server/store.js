@@ -1,12 +1,9 @@
 // Durable JSON document store with atomic, debounced writes. Small, dependency-free, good to ~100k rows.
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { config } from './config.js';
+import { readStore, writeStore, writeStoreSync } from './persist.js';
 import { logger } from './util.js';
 
 const log = logger('store');
-const FILE = path.join(config.dataDir, 'db.json');
 
 const EMPTY = () => ({
   users: {}, // addr -> { address, handle, bio, hue, createdAt, verifiedAt }
@@ -28,16 +25,10 @@ export const db = load();
 
 function load() {
   try {
-    fs.mkdirSync(config.dataDir, { recursive: true });
-    if (fs.existsSync(FILE)) {
-      const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-      return { ...EMPTY(), ...data };
-    }
+    const data = readStore();
+    if (data) return { ...EMPTY(), ...data };
   } catch (e) {
     log('load failed, starting fresh', e.message);
-    try {
-      fs.copyFileSync(FILE, `${FILE}.corrupt-${Date.now()}`);
-    } catch {}
   }
   return EMPTY();
 }
@@ -52,13 +43,11 @@ function flush() {
   timer = null;
   if (writing) return save();
   writing = true;
-  const tmp = `${FILE}.${process.pid}.tmp`;
   try {
     // Expired sessions are dropped on every write.
     const now = Date.now();
     for (const [k, s] of Object.entries(db.sessions)) if (s.exp < now) delete db.sessions[k];
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, FILE);
+    writeStore(JSON.stringify(db));
   } catch (e) {
     log('write failed', e.message);
   } finally {
@@ -69,7 +58,7 @@ export function flushSync() {
   if (timer) clearTimeout(timer);
   timer = null;
   try {
-    fs.writeFileSync(FILE, JSON.stringify(db));
+    writeStoreSync(JSON.stringify(db));
   } catch (e) {
     log('final write failed', e.message);
   }

@@ -101,6 +101,30 @@ PORT=3000 DATA_DIR=/var/lib/oravis npx pm2 start server/index.js --name oravis
 Put Nginx or Caddy in front for HTTPS. For the live stream (`/api/v1/stream`), turn off proxy buffering
 (`proxy_buffering off;` in Nginx). Caddy handles server-sent events out of the box.
 
+## Single-file HTML build
+
+`npm run build:html` writes `dist/oravis.html`: the whole site in one file (app, styles, fonts, logo and the
+server engine). Open it straight from disk or upload it to any static host. The engine runs inside the page and
+reads live data directly from Polymarket, Hyperliquid and Robinhood Chain (all three allow browser access), and
+polls them more gently than the Node server because it runs once per visitor.
+
+What differs from the Node deployment:
+
+- Pages use hash URLs (`oravis.html#/markets`), since a file on disk cannot rewrite its path.
+- Wallet-signed data (posts, follows, points, duels, builder codes, action links) is verified the same way but
+  stored in that browser's localStorage, so it is not shared between visitors. Use the Node server for a shared
+  community.
+- The REST, SSE and MCP endpoints answer the page itself; outside apps and AI agents need the Node server.
+- No Claude narration: an API key never goes into a public file. Ask Oravis uses its built-in engine.
+- Browser wallets such as MetaMask usually do not run on `file://` pages. Host the file (any static host over HTTPS)
+  to connect a wallet.
+
+Non-secret settings can be baked in at build time: `TOKEN_CA`, `X_URL`, `X_HANDLE`, `PUBLIC_URL`, `RH_RPC`.
+
+```bash
+TOKEN_CA=0x... X_URL=https://x.com/yourhandle npm run build:html
+```
+
 ## API overview
 
 * `GET /api/v1/status`: brand, chain, engine and a full live snapshot
@@ -142,8 +166,10 @@ server/            Express app, live-data pollers, analytics, auth, social store
   analytics.js     arbitrage, parlays, range curves, hedge rails, maker quotes
   agent.js         Ask Oravis (intent routing + optional Claude narration)
   social.js        wallet-signed social, builders, links, proposals, duels, points
+  persist.js       disk persistence for the JSON store
 public/            single-page app (no build step)
   js/core/         router, store/SSE, wallet, UI shell, charts, dot-matrix background
   js/pages/        one module per page
   css/             design system and page styles
+standalone/        single-file build: in-page engine, browser shims (express, crypto, localStorage), build script
 ```

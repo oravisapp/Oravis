@@ -5,6 +5,7 @@ import { state, sub } from '../core/store.js';
 import { openSearch } from '../core/ui.js';
 import { CORE, DESKS, ECO, ALL } from '../core/nav.js';
 import { num, usd, gwei } from '../core/format.js';
+import { routePath } from '../core/router.js';
 
 export const title = 'Page not found';
 
@@ -43,12 +44,12 @@ const group = (name, items) => `<section class="nf-group">
 </section>`;
 
 export default async function render(root, { path }) {
-  const guess = closest(path || location.pathname);
+  const guess = closest(path || routePath());
   root.innerHTML = `<div class="page pc-page nf-page">
     <section class="card nf-hero">
       <div class="nf-code" aria-hidden="true"><span>4</span><span class="nf-o">${icon('compass')}</span><span>4</span></div>
       <h1>Page not found</h1>
-      <p>There is no page at <code class="inl">${esc(path || location.pathname)}</code>. It may have moved, or the link has a typo.</p>
+      <p>There is no page at <code class="inl">${esc(path || routePath())}</code>. It may have moved, or the link has a typo.</p>
       ${guess ? `<a class="nf-guess" href="${guess.href}">${icon('sparkle')} Did you mean <b>${esc(guess.label)}</b> <span class="mono">${esc(guess.href)}</span>${icon('arrowR')}</a>` : ''}
       <div class="nf-acts">
         <a class="btn acc" href="/markets">${icon('markets')} Go to Markets</a>

@@ -153,8 +153,9 @@ async function pollAccounts() {
   const list = [...hl.tracked.keys()];
   if (!list.length) return;
   const batch = [];
-  for (let i = 0; i < 36 && i < list.length; i++) batch.push(list[(cursor + i) % list.length]);
-  cursor = (cursor + 36) % Math.max(list.length, 1);
+  const n = config.light ? 14 : 36;
+  for (let i = 0; i < n && i < list.length; i++) batch.push(list[(cursor + i) % list.length]);
+  cursor = (cursor + n) % Math.max(list.length, 1);
   for (const a of batch) {
     try {
       const st = await info({ type: 'clearinghouseState', user: a }, 8000);
@@ -243,12 +244,12 @@ export function whaleSummary() {
 export function startPerps() {
   pollMids();
   pollCtx().then(() => pollVol());
-  setInterval(pollMids, 3000);
+  setInterval(pollMids, config.light ? 5000 : 3000);
   setInterval(pollCtx, 15000);
   setTimeout(loadLeaderboard, 1500);
   setInterval(loadLeaderboard, 6 * 3600e3);
   setTimeout(pollPrints, 3000);
-  setInterval(pollPrints, 30000);
+  setInterval(pollPrints, config.light ? 90000 : 30000);
   setTimeout(pollAccounts, 6000);
   setInterval(pollAccounts, 15000);
   setInterval(pollVol, 15 * 60e3);

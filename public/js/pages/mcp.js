@@ -6,11 +6,12 @@ import { icon } from '../core/icons.js';
 import { api, me } from '../core/store.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast } from '../core/overlay.js';
+import { apiOrigin, HASH } from '../core/router.js';
 
 export const title = 'MCP Server';
 
 const PROTOCOL = '2025-06-18';
-const ENDPOINT = () => `${location.origin}/mcp`;
+const ENDPOINT = () => `${apiOrigin()}/mcp`;
 
 /** Pretty JSON with light syntax colouring; input is escaped before highlighting. */
 function hl(value, max = 9000) {
@@ -77,6 +78,7 @@ export default async function render(root, { query, isCurrent }) {
       </div>`,
       stats: statsHTML(),
     })}
+    ${HASH ? `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This single-file copy runs the MCP server inside your browser, so the playground answers from this page. AI clients such as Claude Desktop connect to the deployed Node server's <code class="inl">/mcp</code> URL instead.</div></div>` : ''}
     <div id="mcpBody"></div>
   </div>`;
 

@@ -3,7 +3,7 @@ import { startBackground } from './core/bg.js';
 import { loadStatus, connectLive, setGhost, state } from './core/store.js';
 import { initWallet } from './core/wallet.js';
 import { mountShell } from './core/ui.js';
-import { startRouter } from './core/router.js';
+import { startRouter, routePath } from './core/router.js';
 import { sleep } from './core/dom.js';
 
 const loader = document.getElementById('loader');
@@ -25,7 +25,7 @@ async function boot() {
   startRouter(main);
   initWallet();
   progress(1);
-  const minShow = location.pathname === '/' ? 1100 : 450;
+  const minShow = routePath() === '/' ? 1100 : 450;
   await sleep(Math.max(0, minShow - (performance.now() - t0)));
   loader?.classList.add('out');
   setTimeout(() => loader?.remove(), 700);

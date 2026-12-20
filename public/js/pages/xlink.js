@@ -3,7 +3,7 @@
 import { $, esc, avatar, copyText, every, on } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/store.js';
-import { empty, skelRows } from '../core/ui.js';
+import { empty, skelRows, LOGO } from '../core/ui.js';
 import { toast, modal } from '../core/overlay.js';
 import { toggleLeg, inSlip, onSlip } from '../core/slip.js';
 import { areaChart } from '../core/chart.js';
@@ -66,7 +66,7 @@ export default async function render(root, { params, query, isCurrent }) {
       const m = st.market || brief;
       const p = s.price;
       root.innerHTML = `<div class="page xl xl-emb"><a class="card xl-ew" href="/x/${esc(slug)}" target="_blank" rel="noopener">
-        <div class="row xl-ewh"><img src="/img/logo.svg" alt="" width="18" height="18"><b>Oravis</b><span class="tag ${link.kind === 'duel' ? 'no' : 'acc'}">${esc(KIND_LABEL[link.kind] || link.kind)}</span><span class="sp"></span><span class="tag"><span class="dot"></span>Live</span></div>
+        <div class="row xl-ewh"><img src="${LOGO}" alt="" width="18" height="18"><b>Oravis</b><span class="tag ${link.kind === 'duel' ? 'no' : 'acc'}">${esc(KIND_LABEL[link.kind] || link.kind)}</span><span class="sp"></span><span class="tag"><span class="dot"></span>Live</span></div>
         <div class="xl-ewt">${esc(headline())}</div>
         <div class="row xl-ewm">${m.image ? `<img class="mimg sm" src="${esc(m.image)}" alt="" onerror="this.style.visibility='hidden'">` : ''}<span class="ellipsis sub">${esc(link.headline ? (mTitle(st.board, st.market) || brief.title || '') : [m.category, m.vol24 ? `${usd(m.vol24)} 24h vol` : '', m.endDate && left(m.endDate) !== 'Ended' ? left(m.endDate) : ''].filter(Boolean).join(' · '))}</span></div>
         <div class="xl-ewp"><span class="tag ${link.side ? 'no' : 'acc'}">Call: ${esc(s.name)}</span><b class="mono">${cents(p)}</b><span class="mono dim">${p > 0 ? `${(1 / p).toFixed(2)}x` : ''}</span></div>

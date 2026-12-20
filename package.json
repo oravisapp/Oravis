@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "node --watch server/index.js",
+    "build:html": "node standalone/build.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -18,5 +19,8 @@
     "compression": "^1.8.2",
     "express": "^4.22.3",
     "geist": "^1.10.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
   }
 }

@@ -13,7 +13,8 @@ export async function fetchJSON(url, { method = 'GET', body, timeout = 15000, re
         signal: ctrl.signal,
         headers: {
           accept: 'application/json',
-          'user-agent': 'oravis-terminal/1.0',
+          // Browsers refuse a custom user-agent on cross-origin calls (CORS preflight), so only Node sends one.
+          ...(typeof window === 'undefined' ? { 'user-agent': 'oravis-terminal/1.0' } : {}),
           ...(body ? { 'content-type': 'application/json' } : {}),
           ...headers,
         },
@@ -34,7 +35,8 @@ export async function fetchJSON(url, { method = 'GET', body, timeout = 15000, re
     } finally {
       clearTimeout(t);
     }
-    if (attempt < retries) await sleep(400 * (attempt + 1) + Math.random() * 300);
+    // Rate limits (429) get a longer pause than network blips before the next try.
+    if (attempt < retries) await sleep((lastErr?.status === 429 ? 1500 : 400) * (attempt + 1) + Math.random() * 300);
   }
   throw lastErr;
 }

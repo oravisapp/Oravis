@@ -1,32 +1,35 @@
 // Central configuration. Every value can be overridden with an environment variable (or a .env file).
+// The single-file build has no process: it passes its settings in globalThis.ORAVIS_ENV instead.
+const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
 try {
-  process.loadEnvFile?.();
+  if (isNode) process.loadEnvFile?.();
 } catch {
   /* no .env file: rely on the real environment */
 }
+const env = isNode ? process.env : globalThis.ORAVIS_ENV || {};
 
 export const config = {
-  port: Number(process.env.PORT || 3000),
-  dataDir: process.env.DATA_DIR || new URL('../data/', import.meta.url).pathname,
-  publicUrl: process.env.PUBLIC_URL || '',
+  port: Number(env.PORT || 3000),
+  dataDir: env.DATA_DIR || (isNode ? new URL('../data/', import.meta.url).pathname : ''),
+  publicUrl: env.PUBLIC_URL || '',
 
   brand: {
-    name: process.env.BRAND_NAME || 'Oravis',
-    ticker: process.env.BRAND_TICKER || 'ORAVIS',
+    name: env.BRAND_NAME || 'Oravis',
+    ticker: env.BRAND_TICKER || 'ORAVIS',
     tagline: 'Agentic Prediction Markets',
     // Contract address is not live yet. Set TOKEN_CA once the token is deployed.
-    contract: process.env.TOKEN_CA || '',
-    xUrl: process.env.X_URL || '',
-    xHandle: process.env.X_HANDLE || '',
+    contract: env.TOKEN_CA || '',
+    xUrl: env.X_URL || '',
+    xHandle: env.X_HANDLE || '',
   },
 
   chain: {
     name: 'Robinhood Chain',
     id: 4663,
     hexId: '0x1237',
-    rpc: process.env.RH_RPC || 'https://rpc.mainnet.chain.robinhood.com',
+    rpc: env.RH_RPC || 'https://rpc.mainnet.chain.robinhood.com',
     publicRpc: 'https://rpc.mainnet.chain.robinhood.com',
-    explorer: process.env.RH_EXPLORER || 'https://robinhoodchain.blockscout.com',
+    explorer: env.RH_EXPLORER || 'https://robinhoodchain.blockscout.com',
     nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
     stack: 'Arbitrum Orbit L2',
   },
@@ -39,9 +42,12 @@ export const config = {
     hlStats: 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard',
   },
 
+  // The single-file build runs this engine in every visitor's browser, so it polls upstream APIs more gently.
+  light: !isNode,
+
   ai: {
-    apiKey: process.env.ANTHROPIC_API_KEY || '',
-    model: process.env.AI_MODEL || 'claude-opus-5-5',
+    apiKey: env.ANTHROPIC_API_KEY || '',
+    model: env.AI_MODEL || 'claude-opus-5-5',
   },
 };
 

@@ -43,6 +43,33 @@ let root;
 let cleanup = null;
 let seq = 0;
 let current = '';
+let shown = '';
+
+// The single-file build routes on the URL hash (#/markets?x=1), since a file:// page cannot rewrite its path.
+export const HASH = Boolean(globalThis.ORAVIS_STANDALONE);
+
+function here() {
+  if (!HASH) return { pathname: location.pathname, search: location.search, hash: location.hash };
+  let raw = location.hash.replace(/^#/, '');
+  try { raw = decodeURI(raw); } catch { /* keep the raw hash */ }
+  raw = raw || '/';
+  const u = new URL(raw.startsWith('/') ? raw : `/${raw}`, 'http://app.local');
+  return { pathname: u.pathname, search: u.search, hash: u.hash };
+}
+
+/** Current app path and query string, the same in both routing modes. */
+export const routePath = () => here().pathname;
+export const routeSearch = () => here().search;
+
+/** Absolute, shareable URL for an app path such as /points?ref=X. */
+export const appUrl = (to) => (HASH ? `${location.href.split('#')[0]}#${to}` : `${location.origin}${to}`);
+
+/** Base URL that outside clients use for the REST and MCP endpoints. */
+export const apiOrigin = () => (HASH ? (globalThis.ORAVIS_ENV?.PUBLIC_URL || 'https://your-oravis-server').replace(/\/+$/, '') : location.origin);
+
+function setUrl(next, replace) {
+  history[replace ? 'replaceState' : 'pushState'](history.state ?? {}, '', HASH ? `#${next}` : next);
+}
 
 export function match(path) {
   for (const r of ROUTES) {
@@ -53,35 +80,41 @@ export function match(path) {
 }
 
 export function navigate(to, { replace = false } = {}) {
-  const url = new URL(to, location.origin);
-  if (url.origin !== location.origin) { location.href = to; return; }
+  const base = HASH ? 'http://app.local' : location.origin;
+  const url = new URL(to, base);
+  if (url.origin !== base) { location.href = to; return; }
   const next = url.pathname + url.search + url.hash;
-  if (next === location.pathname + location.search + location.hash && !replace) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  history[replace ? 'replaceState' : 'pushState']({}, '', next);
+  const cur = here();
+  if (next === cur.pathname + cur.search + cur.hash && !replace) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  setUrl(next, replace);
   render(true);
 }
 
 /** Update the query string without re-rendering the page. */
 export function setQuery(params) {
-  const url = new URL(location.href);
+  const cur = here();
+  const url = new URL(cur.pathname + cur.search + cur.hash, 'http://app.local');
   for (const [k, v] of Object.entries(params)) {
     if (v === null || v === undefined || v === '') url.searchParams.delete(k);
     else url.searchParams.set(k, v);
   }
-  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  history.replaceState(history.state, '', (HASH ? '#' : '') + url.pathname + url.search + url.hash);
+  shown = url.pathname + url.search;
 }
 
 export const currentPath = () => current;
 
 async function render(scrollTop) {
   const id = ++seq;
-  let path = location.pathname.replace(/\/+$/, '') || '/';
+  const cur = here();
+  let path = cur.pathname.replace(/\/+$/, '') || '/';
   if (REDIRECTS[path]) {
-    history.replaceState({}, '', REDIRECTS[path] + location.search);
+    setUrl(REDIRECTS[path] + cur.search, true);
     path = REDIRECTS[path];
   }
   const { page, params } = match(path);
-  const query = Object.fromEntries(new URLSearchParams(location.search));
+  const query = Object.fromEntries(new URLSearchParams(cur.search));
+  shown = path + cur.search;
   if (cleanup) {
     try { cleanup(); } catch (e) { console.error(e); }
     cleanup = null;
@@ -94,7 +127,7 @@ async function render(scrollTop) {
   } catch (e) {
     console.error(e);
     if (id !== seq) return;
-    root.innerHTML = `<div class="page"><div class="card pad empty">Could not load this page. Check your connection and <a href="${location.pathname}" style="text-decoration:underline">reload</a>.</div></div>`;
+    root.innerHTML = `<div class="page"><div class="card pad empty">Could not load this page. Check your connection and <a href="${HASH ? location.href : location.pathname}" onclick="location.reload();return false" style="text-decoration:underline">reload</a>.</div></div>`;
     return;
   }
   if (id !== seq) return;
@@ -116,15 +149,34 @@ async function render(scrollTop) {
 
 export function startRouter(el) {
   root = el;
-  document.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest('a[href]');
-    if (!a || a.target === '_blank' || a.hasAttribute('download') || a.dataset.external !== undefined) return;
+  const appHref = (a) => {
     const href = a.getAttribute('href');
-    if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/') || href === '/mcp/raw') return;
+    if (!href || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/') || href === '/mcp/raw') return null;
+    return href;
+  };
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target.closest('a[href]');
+    if (!a || a.hasAttribute('download') || a.dataset.external !== undefined) return;
+    const href = appHref(a);
+    if (!href) return;
+    // In hash mode an app path like /markets is not a real file, so new-tab opens get the hash URL.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') {
+      if (HASH) { e.preventDefault(); window.open(appUrl(href), '_blank', 'noopener'); }
+      return;
+    }
     e.preventDefault();
     navigate(href);
   });
+  if (HASH) {
+    document.addEventListener('auxclick', (e) => {
+      const a = e.button === 1 && e.target.closest('a[href]');
+      const href = a && appHref(a);
+      if (href) { e.preventDefault(); window.open(appUrl(href), '_blank', 'noopener'); }
+    });
+    // Typing a new #/path or following an outside hash link; history steps are handled by popstate.
+    window.addEventListener('hashchange', () => { const c = here(); if ((c.pathname.replace(/\/+$/, '') || '/') + c.search !== shown) render(true); });
+  }
   window.addEventListener('popstate', () => render(false));
   render(false);
 }

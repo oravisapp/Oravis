@@ -7,8 +7,19 @@ import { db, save, lc, ensureUser } from './store.js';
 import { isAddress } from './util.js';
 
 const enc = new TextEncoder();
-const hex = (b) => Buffer.from(b).toString('hex');
-const fromHex = (h) => Uint8Array.from(Buffer.from(String(h).replace(/^0x/, ''), 'hex'));
+// Plain hex helpers (no Buffer) so this module also runs in the single-file browser build.
+// Like Buffer.from(h, 'hex'), decoding stops at the first byte that is not valid hex.
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const fromHex = (h) => {
+  const s = String(h).replace(/^0x/, '');
+  const out = new Uint8Array(s.length >> 1);
+  for (let i = 0; i < out.length; i++) {
+    const v = /^[0-9a-fA-F]{2}$/.test(s.substr(i * 2, 2)) ? parseInt(s.substr(i * 2, 2), 16) : NaN;
+    if (Number.isNaN(v)) return out.slice(0, i);
+    out[i] = v;
+  }
+  return out;
+};
 
 export function hashPersonal(message) {
   const body = enc.encode(message);

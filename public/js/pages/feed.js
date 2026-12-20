@@ -6,7 +6,7 @@ import { api, state, sub } from '../core/store.js';
 import { requireAuth, signAction } from '../core/wallet.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast, toastErr, confirmBox, modal } from '../core/overlay.js';
-import { setQuery } from '../core/router.js';
+import { setQuery, appUrl } from '../core/router.js';
 import { num, usd, cents, ago, dateUTC, shortAddr } from '../core/format.js';
 
 export const title = 'Trader Feeds';
@@ -115,7 +115,7 @@ export function wirePosts(root, { onChange, findPost } = {}) {
   }));
   offs.push(on(root, 'click', '[data-share]', async (e, b) => {
     const art = b.closest('[data-post]');
-    await copyText(`${location.origin}/trader/${art.dataset.author}`);
+    await copyText(appUrl(`/trader/${art.dataset.author}`));
     toast('Dossier link copied');
   }));
   offs.push(on(root, 'click', '[data-sig]', (e, b) => {

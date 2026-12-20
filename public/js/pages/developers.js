@@ -7,6 +7,7 @@ import { pageHead, stat, seg, setSeg } from '../core/ui.js';
 import { CHAIN } from '../core/wallet.js';
 import { toast } from '../core/overlay.js';
 import { num, gwei, usd } from '../core/format.js';
+import { apiOrigin, HASH } from '../core/router.js';
 
 export const title = 'Developers';
 
@@ -114,7 +115,7 @@ const SECTIONS = [['overview', 'Overview & base URLs'], ['books', 'Markets & boo
 const mtag = (m) => `<span class="method ${m === 'GET' ? 'get' : m === 'SSE' ? 'sse' : m === 'DELETE' ? 'del' : 'post'}">${m}</span>`;
 
 export default async function render(root, { isCurrent }) {
-  const origin = location.origin;
+  const origin = apiOrigin();
   const brand = state.status?.brand?.name || 'Oravis';
   const live = { boardId: '', eventId: '', token: '', whale: '', legs: [] };
   const allRest = GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, g: g.id })));
@@ -199,6 +200,7 @@ es.addEventListener('tick', (e) => {
       <div class="ch"><span class="pc-ic acc">${icon('globe')}</span><div class="grow"><h3 class="dev-h">Live REST, SSE &amp; MCP endpoints</h3></div><span class="pc-chip sm hide-s">JSON · CORS open</span></div>
       <div class="cb col gap12">
         <p class="dev-p">${esc(brand)} serves live outcome books, analytics, perp data and Robinhood Chain reads as plain JSON over HTTPS. Reads need no key. Writes in the social API are authorised per action with an EIP-191 wallet signature. Every response below comes from the running server when you press <b>Try it</b>.</p>
+        ${HASH ? `<div class="notice acc">${icon('info')}<div>This single-file copy runs the API inside your browser, so <b>Try it</b> answers from this page. Outside apps and AI agents reach the same endpoints on the deployed Node server, at the URLs below.</div></div>` : ''}
         <div class="dev-bases">
           ${[['GET', `${origin}/api/v1`, 'REST API', 'Markets, analytics, perps, chain'], ['SSE', `${origin}/api/v1/stream`, 'Server-Sent Events', '"tick" snapshot every 2s'], ['POST', `${origin}/mcp`, 'MCP server', 'Streamable HTTP JSON-RPC 2.0'], ['POST', CHAIN.rpc, 'Robinhood Chain JSON-RPC', `Chain ${CHAIN.id} · public RPC`]].map(([m, u, t, d]) => `<div class="dev-base">${mtag(m)}<div class="grow" style="min-width:0"><div class="row gap4" style="flex-wrap:wrap"><code class="dev-url">${esc(u)}</code><span class="sub mono">${esc(t)}</span></div><div class="sub">${esc(d)}</div></div><button class="btn xs" type="button" data-copy="${esc(u)}">${icon('copy')} Copy</button></div>`).join('')}
         </div>

@@ -327,7 +327,17 @@ function normBook(b) {
   };
 }
 
-export const getBook = cached(2500, async (token) => normBook(await fetchJSON(`${C}/book?token_id=${encodeURIComponent(token)}`, { timeout: 10000 })));
+// The batch endpoint answers an empty list for a token with no book (the single-book one answers 404,
+// which browsers log as a console error in the single-file build).
+export const getBook = cached(2500, async (token) => {
+  const res = await fetchJSON(`${C}/books`, { method: 'POST', body: [{ token_id: String(token) }], timeout: 10000 });
+  if (!Array.isArray(res) || !res.length) {
+    const err = new Error('No order book exists for this outcome');
+    err.status = 404;
+    throw err;
+  }
+  return normBook(res[0]);
+});
 
 export async function getBooks(tokens) {
   const uniq = [...new Set(tokens.filter(Boolean))];

@@ -7,6 +7,7 @@ import { signAction, requireAuth } from '../core/wallet.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast, toastErr } from '../core/overlay.js';
 import { num, usd, cents, ago, left, dateUTC, shortAddr } from '../core/format.js';
+import { appUrl } from '../core/router.js';
 
 export const title = 'Builder Codes';
 
@@ -14,7 +15,7 @@ const KINDS = [['trade', 'Trade card'], ['parlay', 'Parlay leg'], ['duel', 'PvP 
 const FEES = [0, 10, 15, 25, 50];
 export const KIND_LABEL = Object.fromEntries(KINDS);
 
-export const linkUrl = (slug) => `${location.origin}/x/${slug}`;
+export const linkUrl = (slug) => appUrl(`/x/${slug}`);
 export const embedSnippets = (slug, label) => ({
   iframe: `<iframe src="${linkUrl(slug)}?embed=1" width="420" height="340" style="border:0;border-radius:16px;max-width:100%" loading="lazy" title="${String(label || 'Oravis action link').replace(/"/g, '&quot;')}"></iframe>`,
   link: `<a href="${linkUrl(slug)}" target="_blank" rel="noopener">${String(label || 'Live market on Oravis').replace(/</g, '&lt;')} ↗</a>`,

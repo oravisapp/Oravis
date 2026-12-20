@@ -83,7 +83,7 @@ export const walletInfo = cached(10000, async (address) => {
 export function startChain() {
   pollHead();
   pollGas();
-  setInterval(pollHead, 2000);
+  setInterval(pollHead, config.light ? 4000 : 2000);
   setInterval(pollGas, 15000);
   log('polling', config.chain.rpc);
 }

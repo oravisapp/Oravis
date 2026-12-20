@@ -9,7 +9,8 @@ import { renderBlocks, boardPrice } from './blocks.js';
 import { CORE, DESKS, ECO, ALL } from './nav.js';
 import { num, usd, gwei, ago, shortAddr } from './format.js';
 
-const LOGO = '/img/logo.svg';
+// The single-file build passes the logo inline as a data URI.
+export const LOGO = globalThis.ORAVIS_LOGO || '/img/logo.svg';
 const brand = () => state.status?.brand || { name: 'Oravis', ticker: 'ORAVIS', contract: '', xUrl: '', xHandle: '' };
 
 /* ------------------------------------------------------------------ header */

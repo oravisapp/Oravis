@@ -7,6 +7,7 @@ import { usd, cents, num, ago, left, shortAddr } from '../core/format.js';
 import { mimg } from '../core/blocks.js';
 import { signAction, requireAuth } from '../core/wallet.js';
 import { toast, toastErr } from '../core/overlay.js';
+import { setQuery, appUrl } from '../core/router.js';
 
 export const title = 'PvP Duels';
 
@@ -290,9 +291,7 @@ export default async function render(root, { query, isCurrent }) {
     on(root, 'click', '[data-dtab]', (e, b) => {
       st.tab = b.dataset.dtab;
       setSeg(root, 'data-dtab', st.tab);
-      const u = new URL(location.href);
-      u.searchParams.set('tab', st.tab);
-      history.replaceState(history.state, '', u);
+      setQuery({ tab: st.tab });
       paintList();
     }),
     on(root, 'click', '[data-new]', () => {
@@ -361,7 +360,7 @@ export default async function render(root, { query, isCurrent }) {
       }
     }),
     on(root, 'click', '[data-share]', async (e, b) => {
-      await copyText(`${location.origin}/duels?tab=all&id=${encodeURIComponent(b.dataset.share)}`);
+      await copyText(appUrl(`/duels?tab=all&id=${encodeURIComponent(b.dataset.share)}`));
       toast('Link to this duel copied');
     }),
     on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); await Promise.all([loadDuels(), loadHot()]); b.classList.remove('loading'); }),

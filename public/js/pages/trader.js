@@ -7,6 +7,7 @@ import { toast, toastErr } from '../core/overlay.js';
 import { num, shortAddr } from '../core/format.js';
 import { postsHTML, wirePosts, followBtn, toggleFollow, nameOf, viewerAddr, cachedPost } from './feed.js';
 import { chainCardHTML, heroHTML, profileStats, desksCardHTML, linksRowHTML } from './profile.js';
+import { appUrl } from '../core/router.js';
 
 export const title = (p) => {
   const a = String(p.address || '');
@@ -106,7 +107,7 @@ export default async function render(root, { params, isCurrent }) {
       toast(res.following ? `Following ${nameOf(st.user)}` : `Unfollowed ${nameOf(st.user)}`, res.following ? 'ok' : 'info');
     } catch (err) { toastErr(err); } finally { b.classList.remove('loading'); }
   }));
-  offs.push(on(root, 'click', '[data-copy-link]', async () => { await copyText(`${location.origin}/trader/${st.user.handle || a}`); toast('Dossier link copied'); }));
+  offs.push(on(root, 'click', '[data-copy-link]', async () => { await copyText(appUrl(`/trader/${st.user.handle || a}`)); toast('Dossier link copied'); }));
   offs.push(on(root, 'click', '[data-copy-addr]', async (e, b) => { await copyText(b.dataset.copyAddr); toast('Address copied'); }));
 
   // Follow state and like state depend on the viewer.

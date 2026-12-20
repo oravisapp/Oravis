@@ -6,7 +6,7 @@ import { api, state, sub, me, refreshUser } from '../core/store.js';
 import { signAction, requireAuth, openConnect, CHAIN } from '../core/wallet.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast, toastErr } from '../core/overlay.js';
-import { setQuery } from '../core/router.js';
+import { setQuery, appUrl } from '../core/router.js';
 import { num, shortAddr, compact } from '../core/format.js';
 import { eventsHTML } from './profile.js';
 import { pl } from './feed.js';
@@ -171,7 +171,7 @@ export default async function render(root, { query, isCurrent }) {
     const f = st.focus && me() === st.focus.address ? st.focus : null;
     const signedIn = Boolean(state.session);
     const pre = query.ref ? String(query.ref).toUpperCase().slice(0, 16) : '';
-    const link = f ? `${location.origin}/points?ref=${f.referralCode}` : '';
+    const link = f ? appUrl(`/points?ref=${f.referralCode}`) : '';
     box.innerHTML = `<div class="ch"><span class="ic">${icon('gift')}</span><h3>Referrals</h3><span class="sp"></span><span class="tag acc">+10% / +5%</span></div>
       <div class="cb col gap12" id="ref">
         <div class="box"><span class="lbl">Referral network</span><p class="sub" style="margin:6px 0 0">Earn 10% of the base points of every wallet you refer. Wallets that bind a code get a +5% boost on every award.</p></div>
@@ -270,7 +270,7 @@ export default async function render(root, { query, isCurrent }) {
   offs.push(on(root, 'click', '[data-copyref]', async () => {
     const f = st.focus;
     if (!f) return;
-    await copyText(`${location.origin}/points?ref=${f.referralCode}`);
+    await copyText(appUrl(`/points?ref=${f.referralCode}`));
     toast('Referral link copied');
   }));
   offs.push(on(root, 'click', '[data-checkin]', async (e, b) => {
