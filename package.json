@@ -12,7 +12,8 @@
     "dev": "node --watch server/index.js",
     "build:html": "node standalone/build.mjs",
     "build:privy": "node privy/build.mjs",
-    "build:pages": "node standalone/pages.mjs"
+    "build:pages": "node standalone/pages.mjs",
+    "build:worker": "node worker/build.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

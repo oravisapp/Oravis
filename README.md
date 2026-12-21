@@ -24,8 +24,9 @@ The same numbers are exposed three ways: the web app, a plain JSON API with a se
 MCP server so Claude or any other agent can ask the same questions the UI does.
 
 For now, useoravis.app is the static build on GitHub Pages. The app and its live data work in full there. The
-public API, the MCP endpoint and the shared social feed arrive when the Node server moves to Render; until then
-you can run that server yourself in a minute (see [Hosting](#hosting)).
+shared social feed (sign-ins, posts, profiles, points, duels) comes from a small Cloudflare Worker once it is
+deployed; the public API and the MCP endpoint need the Node server, which you can run yourself in a minute (see
+[Hosting](#hosting)).
 
 <p align="center">
   <img src="docs/images/home.png" alt="Oravis home page with the Ask box and live market cards" width="100%">
@@ -327,7 +328,7 @@ DNS change, not a code change.
 | What runs | The static build, with the engine inside each visitor's browser | The Node server |
 | Live markets, perps, chain data | Yes | Yes |
 | Connect Wallet through Privy | Yes | Yes |
-| Posts, points and duels shared between visitors | No, each browser keeps its own | Yes |
+| Posts, points and duels shared between visitors | With the [social API Worker](#social-api-on-cloudflare-workers); without it each browser keeps its own | Yes |
 | Public REST API and MCP endpoint | No | Yes |
 | Claude answers in Ask Oravis | No | Yes, with an API key |
 | URLs | `useoravis.app/#/markets` | `useoravis.app/markets` |
@@ -372,10 +373,56 @@ In the Privy dashboard, add `https://useoravis.app` and `https://www.useoravis.a
 refuses logins from any origin not on that list once it has entries, so add `http://localhost:3000` too if you
 develop locally.
 
+### Social API on Cloudflare Workers
+
+The static site keeps sign-ins, posts, profiles, builder codes, action links, proposals, duels and points in each
+visitor's browser unless it is built with `SOCIAL_API`. Point that at the Worker in `worker/` and every visitor
+shares one feed and one points table, while markets, analytics and the agents keep running in the page.
+
+The Worker is one entry script plus one Durable Object that owns the data. It runs the same routes as the Node
+server (`server/social.js`) and keeps the store in Upstash Redis, in the same format and under the same key as the
+Node server, so either can take over the data later. Changes are written at most once every 10 seconds; sign-in
+requests are kept in the Durable Object's own storage so they survive a restart. It fits the Workers Free plan
+(100,000 requests a day) and Upstash's free plan.
+
+1. At [upstash.com](https://upstash.com), create a Redis database and keep its **REST URL** and **REST token** at
+   hand (the REST section of the database page).
+2. In the Cloudflare dashboard: **Workers & Pages > Create application > Import a repository**, connect GitHub and
+   pick this repository. Use these settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Project name | `oravis-api` (must match `name` in `wrangler.toml`) |
+   | Build command | `npm ci` |
+   | Deploy command | `npx wrangler deploy` |
+   | Root directory | empty (the repository root) |
+
+   `wrangler deploy` builds the bundle itself (`node worker/build.mjs`, set in `wrangler.toml`), creates the
+   Durable Object and turns on `nodejs_compat`. Nothing else needs to be set in the build settings.
+3. Once it has deployed, open the Worker's **Settings > Variables and Secrets** and add two variables of type
+   **Secret**: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Use the Secret type: plain-text variables
+   added in the dashboard are replaced by the ones in `wrangler.toml` on the next deploy.
+4. Open `https://oravis-api.<your-subdomain>.workers.dev/health`. It answers `{"ok":true,"store":"upstash"}` once
+   the secrets are in.
+5. In GitHub, under **Settings > Secrets and variables > Actions > Variables**, add a repository variable
+   `SOCIAL_API` with that URL (no trailing slash), then run the Pages workflow again.
+
+The Worker answers browsers from `https://useoravis.app`, `https://www.useoravis.app` and any `http://localhost`
+port; `ALLOWED_ORIGINS` in `wrangler.toml` changes the list. Every push to `main` redeploys it. To try it locally:
+
+```bash
+npx wrangler dev --var UPSTASH_REDIS_REST_URL:<url> --var UPSTASH_REDIS_REST_TOKEN:<token>
+```
+
+On the free plan a Worker gets 10 ms of CPU per request. Loading and saving the store fit in that while the
+document is small (a few hundred active wallets); past that, the Workers Paid plan raises the limit to 30 seconds.
+
 ### Render (the full server)
 
-`render.yaml` describes the whole service on Render's free plan, so a deploy is mostly clicking through. The free
-plan needs no card, but it has two limits that the repository works around:
+`render.yaml` describes the whole service on Render's free plan, so a deploy is mostly clicking through. Render can
+ask for a payment card before it creates a service, even a free one; if that is a problem, the
+[social API Worker](#social-api-on-cloudflare-workers) covers the shared data without one. The free plan has two
+limits that the repository works around:
 
 - **No persistent disk.** Files written on a free instance vanish on every deploy, restart or spin-down. The store
   goes to [Upstash Redis](https://upstash.com) instead, which also has a free plan without a card. It is saved as
@@ -576,6 +623,7 @@ public/              the browser app, plain ES modules
   css/               design tokens and page styles
 privy/               source of the Privy login island
 standalone/          the single-file build (in-page engine, browser shims) and the GitHub Pages build
+worker/              the social API on Cloudflare Workers (entry, Durable Object, build script); see wrangler.toml
 docs/images/         the pictures in this file
 .github/workflows/   pages.yml publishes the static site to GitHub Pages; keepalive.yml keeps Render awake
 ```

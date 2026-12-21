@@ -7,8 +7,10 @@
 // point at a locally run server for the REST and MCP endpoints.
 //
 // Settings, all optional: PAGES_DOMAIN (default useoravis.app), PRIVY_APP_ID (default the Oravis app,
-// "off" to use the built-in wallet picker), API_ORIGIN (default http://localhost:3000). Once the Node
-// server is deployed on the same domain, host that instead of this folder.
+// "off" to use the built-in wallet picker), API_ORIGIN (default http://localhost:3000), SOCIAL_API (URL of
+// the social API Worker, e.g. https://oravis-api.<account>.workers.dev; without it, sign-ins, posts and points
+// stay in each visitor's browser). Once the Node server is deployed on the same domain, host that instead of
+// this folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -26,10 +28,12 @@ const privy = process.env.PRIVY_APP_ID === 'off' ? '' : process.env.PRIVY_APP_ID
 fs.rmSync(SITE, { recursive: true, force: true });
 fs.mkdirSync(SITE, { recursive: true });
 
+// PRIVY_APP_ID=off must not reach the page as an app id.
+const { PRIVY_APP_ID: _privySetting, ...buildEnv } = process.env;
 execFileSync(process.execPath, [path.join(here, 'build.mjs')], {
   stdio: 'inherit',
   env: {
-    ...process.env,
+    ...buildEnv,
     ORAVIS_OUT: path.join(SITE, 'index.html'),
     PUBLIC_URL: origin,
     API_ORIGIN: process.env.API_ORIGIN || 'http://localhost:3000',
@@ -82,4 +86,4 @@ fs.writeFileSync(path.join(SITE, 'robots.txt'), `User-agent: *\nAllow: /\n`);
 
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .reduce((n, e) => n + (e.isDirectory() ? size(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0);
-console.log(`wrote dist/site for ${origin} (${(size(SITE) / 1048576).toFixed(1)} MB, Privy ${privy ? 'on' : 'off'})`);
+console.log(`wrote dist/site for ${origin} (${(size(SITE) / 1048576).toFixed(1)} MB, Privy ${privy ? 'on' : 'off'}, social API ${process.env.SOCIAL_API || 'in the browser'})`);

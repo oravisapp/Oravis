@@ -1,6 +1,8 @@
 // Central configuration. Every value can be overridden with an environment variable (or a .env file).
-// The single-file build has no process: it passes its settings in globalThis.ORAVIS_ENV instead.
-const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
+// The single-file build has no process: it passes its settings in globalThis.ORAVIS_ENV instead, and so does the
+// Cloudflare Worker in worker/ (which has a process object under nodejs_compat, so it is told apart by its user agent).
+const isWorker = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+const isNode = !isWorker && typeof process !== 'undefined' && Boolean(process.versions?.node);
 try {
   if (isNode) process.loadEnvFile?.();
 } catch {
@@ -55,6 +57,8 @@ export const config = {
 
   // The single-file build runs this engine in every visitor's browser, so it polls upstream APIs more gently.
   light: !isNode,
+  // The Cloudflare Worker serves only the social routes. It polls nothing and reads markets upstream one at a time.
+  worker: isWorker,
 
   ai: {
     apiKey: env.ANTHROPIC_API_KEY || '',

@@ -1,6 +1,7 @@
 // A small in-browser stand-in for the parts of Express that the Oravis server uses:
 // routers with path params, middleware, error handlers, mounting, and the req/res helpers.
-// The single-file build runs the real server routes through it, in the page itself.
+// The single-file build runs the real server routes through it, in the page itself, and the Cloudflare Worker in
+// worker/ runs the social routes through it too.
 
 function pathRx(path) {
   const keys = [];
@@ -171,7 +172,7 @@ export function makeReq({ method = 'GET', url, headers = {}, body }) {
     body: body === undefined ? {} : body,
     ip: '127.0.0.1',
     ips: [],
-    protocol: location.protocol === 'https:' ? 'https' : 'http',
+    protocol: globalThis.location?.protocol === 'https:' ? 'https' : 'http',
     get(name) { return h[String(name).toLowerCase()]; },
     header(name) { return h[String(name).toLowerCase()]; },
     on(ev, fn) { (listeners[ev] ||= []).push(fn); return this; },

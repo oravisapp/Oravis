@@ -27,12 +27,23 @@ function limit(req, res, next) {
 }
 social.use((req, res, next) => (req.method === 'POST' ? limit(req, res, next) : next()));
 
-const marketBrief = (marketId) => {
+export const marketBrief = (marketId) => {
   if (!marketId) return null;
   const m = pm.markets.get(String(marketId));
   if (!m) return { id: String(marketId), live: false };
   return { id: m.id, title: m.eventTitle !== m.question && m.label ? `${m.eventTitle} · ${m.label}` : m.question, price: m.prices[0], outcomes: m.outcomes, prices: m.prices, category: m.category, image: m.image, abbr: m.abbr, yesNo: m.yesNo, live: true };
 };
+
+// A market that can still be traded. The Node server and the browser build poll the live books into pm.markets; the
+// Cloudflare Worker polls nothing, so it reads the market upstream and checks that the book is still open.
+async function liveMarket(marketId) {
+  const key = String(marketId || '');
+  if (!key) return null;
+  if (!config.worker) return pm.markets.get(key) || null;
+  const m = pm.markets.get(key) || (await getMarketRemote(key).catch(() => null));
+  if (!m || m.acceptingOrders === false || m.ended || (m.endDate && new Date(m.endDate) < new Date())) return null;
+  return m;
+}
 
 // ---------- Auth ----------
 social.post('/auth/nonce', wrap(async (req, res) => {
@@ -264,7 +275,7 @@ social.post('/v1/links', wrap(async (req, res) => {
   if (!s) return;
   const { kind = 'trade', marketId, side = 0, builder, headline = '', thesis = '', size = 0, message, signature } = req.body || {};
   if (!['trade', 'parlay', 'duel', 'thesis'].includes(kind)) throw fail('unknown action link type');
-  if (!marketId || !pm.markets.get(String(marketId))) throw fail('pick a live market');
+  if (!marketId || !(await liveMarket(marketId))) throw fail('pick a live market');
   if (builder && !db.builders[String(builder).toLowerCase()]) throw fail('builder code not found');
   if (String(headline).length > 110 || String(thesis).length > 280) throw fail('headline max 110 and thesis max 280 characters');
   verifyAction(s, 'Action Link', message, signature);
@@ -336,7 +347,7 @@ social.post('/v1/duels', wrap(async (req, res) => {
   const s = requireSession(req, res);
   if (!s) return;
   const { marketId, side = 0, note = '', message, signature } = req.body || {};
-  const m = pm.markets.get(String(marketId));
+  const m = await liveMarket(marketId);
   if (!m) throw fail('pick a live market');
   if (String(note).length > 140) throw fail('note max 140 characters');
   if (db.duels.filter((d) => d.creator === s.address && d.status === 'open').length >= 5) throw fail('you already have 5 open duels');
@@ -375,21 +386,33 @@ social.post('/v1/duels/:id/accept', wrap(async (req, res) => {
   res.json({ duel: duelView(d) });
 }));
 
-export async function settleDuels() {
+/** Expires and settles duels. `max` caps the upstream market reads per run (the Worker has a subrequest budget). */
+export async function settleDuels({ max = Infinity } = {}) {
+  let reads = 0;
+  let changed = false;
+  const read = (id) => {
+    if (reads >= max) return Promise.reject(new Error('read budget used'));
+    reads++;
+    return getMarketRemote(id);
+  };
   // Open duels whose market has decided or closed can no longer be accepted.
   for (const d of db.duels.filter((x) => x.status === 'open')) {
     let m = pm.markets.get(d.marketId);
-    if (!m) m = await getMarketRemote(d.marketId).catch(() => null);
+    if (!m) {
+      if (reads >= max) break;
+      m = await read(d.marketId).catch(() => null);
+    }
     const px = m?.prices?.[d.side];
     if (!m || m.acceptingOrders === false || px >= 0.995 || px <= 0.005 || (m.endDate && new Date(m.endDate) < new Date())) {
       d.status = 'expired';
       d.expiredAt = Date.now();
+      changed = true;
     }
   }
   for (const d of db.duels.filter((x) => x.status === 'live')) {
     let m = pm.markets.get(d.marketId);
     try {
-      if (!m) m = await getMarketRemote(d.marketId);
+      if (!m) m = await read(d.marketId);
     } catch {
       continue;
     }
@@ -401,10 +424,12 @@ export async function settleDuels() {
     d.settledAt = Date.now();
     award(d.winner, 'duel_win', { ref: d.id });
     log('duel settled', d.id);
+    changed = true;
   }
-  save();
+  if (changed) save();
 }
-setInterval(() => settleDuels().catch(() => {}), 5 * 60e3);
+// Workers may not start timers at load time; the Worker runs settleDuels itself (see worker/hub.js).
+if (!config.worker) setInterval(() => settleDuels().catch(() => {}), 5 * 60e3);
 
 // ---------- Points & referrals ----------
 social.get('/v1/points', (req, res) => {

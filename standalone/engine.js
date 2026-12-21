@@ -2,13 +2,15 @@
 // The real server modules (live books, perps, chain, analytics, social, MCP) run here in the browser and pull
 // straight from Polymarket, Hyperliquid and Robinhood Chain. The app's own calls to /api/*, /mcp and the SSE
 // stream are answered by the same Express routes the Node server uses, through a small fetch/EventSource bridge.
+// When the build sets SOCIAL_API (the Cloudflare Worker in worker/), the social routes go there instead, so every
+// visitor shares one feed, one set of profiles and one points table; everything else still runs in the page.
 import express, { Res, makeReq } from './shims/express.js';
 import { startChain } from '../server/chain.js';
 import { startBooks, readyBooks, pm } from '../server/polymarket.js';
 import { startPerps } from '../server/hyperliquid.js';
 import { startSignals } from '../server/signals.js';
 import { api } from '../server/api.js';
-import { social } from '../server/social.js';
+import { social, marketBrief } from '../server/social.js';
 import { mountMcp } from '../server/mcp.js';
 import { flushSync } from '../server/store.js';
 
@@ -26,6 +28,11 @@ app.use('/mcp', (req, res) => res.status(404).json({ error: 'not found' }));
 
 const LOCAL = /^\/(api|mcp|health)(\/|\?|$)/;
 const isLocal = (url) => typeof url === 'string' && LOCAL.test(url);
+
+// The routes of server/social.js (see worker/index.js, which serves the same list).
+const SOCIAL_API = String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim().replace(/\/+$/, '');
+const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin))(\/|\?|$)/;
+const isSocial = (url) => Boolean(SOCIAL_API) && typeof url === 'string' && SOCIAL.test(url);
 
 startChain();
 startBooks();
@@ -55,8 +62,43 @@ function headersOf(h) {
 }
 
 const realFetch = globalThis.fetch.bind(globalThis);
+
+// The shared API does not poll the books, so the markets it names come back as { id, live: false }. The page has the
+// live books, so those are filled in here before the app sees them.
+function fillMarkets(node, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 6) return;
+  if (Array.isArray(node)) {
+    for (const x of node) fillMarkets(x, depth + 1);
+    return;
+  }
+  const m = node.market;
+  if (m && typeof m === 'object' && m.id != null && m.live === false && !m.title) {
+    const brief = marketBrief(m.id);
+    if (brief?.live) node.market = brief;
+  }
+  for (const v of Object.values(node)) if (v && typeof v === 'object' && v !== node.market) fillMarkets(v, depth + 1);
+}
+
+async function socialFetch(url, init) {
+  const res = await realFetch(SOCIAL_API + url, { ...init, mode: 'cors', credentials: 'omit' });
+  if (!/json/.test(res.headers.get('content-type') || '')) return res;
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return new Response(text, { status: res.status, headers: { 'content-type': 'application/json' } });
+  }
+  if (res.ok) {
+    await ready;
+    fillMarkets(data);
+  }
+  return new Response(JSON.stringify(data), { status: res.status, headers: { 'content-type': 'application/json' } });
+}
+
 globalThis.fetch = async function oravisFetch(input, init = {}) {
   const url = typeof input === 'string' ? input : input instanceof URL ? null : input?.url;
+  if (isSocial(url)) return socialFetch(url, init);
   if (!isLocal(url)) return realFetch(input, init);
   const headers = headersOf(init.headers);
   let body;

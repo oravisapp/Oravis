@@ -68,6 +68,14 @@ export function issueNonce(address, host) {
   return { message, nonce };
 }
 
+/** The sign-in request waiting for a signature from this address, if any. */
+export const pendingNonce = (address) => nonces.get(lc(address)) || null;
+
+/** Puts back a sign-in request kept elsewhere (the Worker stores them, as its process can restart in between). */
+export function restoreNonce(address, entry) {
+  if (entry && entry.exp > Date.now() && !nonces.has(lc(address))) nonces.set(lc(address), entry);
+}
+
 export function verifySignIn(address, message, signature) {
   const a = lc(address);
   const pending = nonces.get(a);
