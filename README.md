@@ -626,7 +626,8 @@ privy/               source of the Privy login island
 standalone/          the single-file build (in-page engine, browser shims) and the GitHub Pages build
 worker/              the social API on Cloudflare Workers (entry, Durable Object, build script); see wrangler.toml
 docs/images/         the pictures in this file
-.github/workflows/   pages.yml publishes the static site to GitHub Pages; keepalive.yml keeps Render awake
+.github/             dependabot.yml (weekly dependency updates); workflows/: pages.yml publishes the site,
+                     ci.yml builds every pull request, keepalive.yml pings a Node host when KEEPALIVE_URL is set
 ```
 
 ### Rebuilding the Privy bundle

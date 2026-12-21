@@ -1,0 +1,32 @@
+# Builds the site and the social API Worker on every pull request, so dependency updates are checked before
+# they reach main (where pages.yml publishes the site and Cloudflare deploys the Worker).
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the Pages site
+        run: npm run build:pages
+        env:
+          SOCIAL_API: https://oravis.oravisapp.workers.dev
+      - name: Build the Worker
+        run: npm run build:worker
