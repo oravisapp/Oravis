@@ -24,8 +24,8 @@ The same numbers are exposed three ways: the web app, a plain JSON API with a se
 MCP server so Claude or any other agent can ask the same questions the UI does.
 
 For now, useoravis.app is the static build on GitHub Pages. The app and its live data work in full there. The
-shared social feed (sign-ins, posts, profiles, points, duels) comes from a small Cloudflare Worker once it is
-deployed; the public API and the MCP endpoint need the Node server, which you can run yourself in a minute (see
+shared social feed (sign-ins, posts, profiles, points, duels) comes from a small Cloudflare Worker, live at
+`oravis.oravisapp.workers.dev`, so every visitor sees the same posts and standings; the public API and the MCP endpoint need the Node server, which you can run yourself in a minute (see
 [Hosting](#hosting)).
 
 <p align="center">
