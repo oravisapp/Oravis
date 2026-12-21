@@ -1,84 +1,358 @@
-# Oravis: Agentic Prediction Markets on Robinhood Chain
+<p align="center">
+  <img src="docs/images/banner.png" alt="Oravis. Command live outcomes. Built on Robinhood Chain." width="100%">
+</p>
 
-Oravis is a full-stack prediction-market terminal. It streams live outcome order books, scans them for arbitrage,
-composes multi-leg parlays, maps perp liquidation cliffs to hedge rails, and exposes everything to AI agents through
-an MCP server. Wallet identity, posts, builder codes, action links, proposals, duels and season points are verified
-with EIP-191 signatures and stored by the backend.
+<p align="center">
+  <a href="https://oravis.app">oravis.app</a> ·
+  <a href="https://x.com/oravisapp">@oravisapp</a> ·
+  <a href="#mcp-server">MCP endpoint</a> ·
+  <a href="#deploying-to-render">Deploy your own</a>
+</p>
 
-Everything on screen is live: no demo data and no mock numbers. Features that need smart contracts that are not
-deployed yet (token staking, vault deposits, on-chain settlement, the dark pool, x402 payments) are clearly marked
-**Coming soon**. The token contract address shows **CA: Coming soon** until you set `TOKEN_CA`.
+# Oravis
 
-## What's inside
+Oravis is a terminal for prediction markets. It pulls live outcome order books, perp positions and Robinhood
+Chain state into one place, then does the arithmetic people usually do in a spreadsheet: whether a set of
+mutually exclusive outcomes is mispriced, what a three-leg parlay really pays at the asks, how close a large perp
+position is to liquidation and what an outcome market would pay if it got there.
 
-| Area | Pages | Live data |
+Everything you see is computed from public data at the moment you look at it. There is no demo mode and no
+seeded numbers. Where a feature needs a smart contract that does not exist yet (staking, vault deposits,
+on-chain settlement), the page says **Coming soon** and shows the parts that are already real.
+
+The same numbers are exposed three ways: the web app, a plain JSON API with a server-sent event stream, and an
+MCP server so Claude or any other agent can ask the same questions the UI does.
+
+<p align="center">
+  <img src="docs/images/home.png" alt="Oravis home page with the Ask box and live market cards" width="100%">
+</p>
+
+## Contents
+
+- [A tour of the app](#a-tour-of-the-app)
+- [How it is put together](#how-it-is-put-together)
+- [Where the numbers come from](#where-the-numbers-come-from)
+- [The math, briefly](#the-math-briefly)
+- [Wallets and identity](#wallets-and-identity)
+- [What is not live yet](#what-is-not-live-yet)
+- [Running it locally](#running-it-locally)
+- [Configuration](#configuration)
+- [Deploying to Render](#deploying-to-render)
+- [Other ways to host it](#other-ways-to-host-it)
+- [Single-file build](#single-file-build)
+- [API](#api)
+- [MCP server](#mcp-server)
+- [Project layout](#project-layout)
+- [Rough edges](#rough-edges)
+- [Disclaimers](#disclaimers)
+
+## A tour of the app
+
+### Markets
+
+The market board lists every live outcome book we track, sorted by 24-hour volume by default. Cards, a dense
+table, a catalyst calendar (what resolves soon), the live trade tape and ready-made parlay recipes are tabs on the
+same page. The right column keeps a running summary of volume, liquidity and open interest across all books, and
+a combo slip you can add legs to from anywhere in the app.
+
+<img src="docs/images/markets.png" alt="Markets board" width="100%">
+
+### A single market
+
+Each market page shows the price history (1H to 1M), the full order book with depth bars, every outcome in the
+event and the spread you would actually cross. Clicking an outcome swaps the chart and the book to that outcome.
+The trade button opens the market on its source venue; Oravis itself does not place orders.
+
+<img src="docs/images/market-detail.png" alt="Market detail with chart and order book" width="100%">
+
+### Whale Hunt
+
+Whale Hunt scans large Hyperliquid perp accounts and ranks open positions by how close they sit to their
+liquidation price. For each one it estimates the chance the mark touches that price within 24 hours, using the
+coin's own recent volatility. "Harpoon" is the payout multiple if it does, "Shield" the multiple if it does not.
+You can paste any address to see its positions.
+
+<img src="docs/images/hunt.png" alt="Whale Hunt liquidation radar" width="100%">
+
+### Perp Hedger
+
+Pick a position (yours, or one of the whales above) and the hedger looks for outcome markets that pay when that
+position is in trouble: touch markets on the same asset, settlement strikes, and range buckets on the far side
+of the liquidation price. It sizes the hedge from a budget you set and shows what the hedge returns if the cliff
+is hit, next to what it costs if it is not.
+
+<img src="docs/images/hedge.png" alt="Perp Hedger with cliff shield ticket" width="100%">
+
+### Arbitrage
+
+Some events are partitions: exactly one outcome will pay $1. If you can buy every YES for less than $1 in total,
+the set is a guaranteed profit before fees; if the bids add up to more than $1, the opposite trade works. The
+scanner rechecks up to 18 such partitions every 20 seconds and shows the taker edge, the maker edge (posting one
+tick inside the spread) and how many sets the top of each book can actually fill. Most of the time the honest
+answer is "no edge right now", and the page says so.
+
+<img src="docs/images/arbitrage.png" alt="Dutch-book arbitrage scanner" width="100%">
+
+### Range Curves
+
+Crypto price buckets ("BTC between $44,000 and $46,000 on December 21") are stitched into one implied
+distribution for BTC, ETH, SOL and XRP. You can select a corridor of buckets and see what it costs, the implied
+probability, the mean and the mode, against the live perp mark.
+
+<img src="docs/images/range.png" alt="Range Curves for BTC" width="100%">
+
+### Maker Arena
+
+When you build a combo slip, three quote engines price it from the live books: a mid-price fair value, a
+top-of-book taker price and a depth-walked VWAP for your actual stake. The arena shows which one wins and by how
+much, and the roster on the left ranks the books with the deepest liquidity near the mid.
+
+<img src="docs/images/makers.png" alt="Maker Arena with quote auction" width="100%">
+
+### Agents
+
+Two rule-based agents read the live books every five minutes. One rides 24-hour momentum, the other backs liquid
+favorites. Every call is logged with its entry price, marked to market while it is open and settled when the
+market resolves, so the win rate on the page is a real track record and not a backtest. The console on the same
+page runs the Oravis engine directly.
+
+<img src="docs/images/agents.png" alt="Agents page with engine console" width="100%">
+
+### Season 1 Points
+
+Points are earned for wallet-signed actions: a daily check-in, claiming a handle, posting, registering a builder
+code, proposing a market, winning a duel. Each rule has a daily cap, and every award is stored next to the signed
+message that earned it. Tiers run from Initiate (250 points) to Sovereign (50,000).
+
+<img src="docs/images/points.png" alt="Season 1 Points" width="100%">
+
+### Chain Studio
+
+Type a question in plain English ("latest block", "balance of 0x...", "is 0x... a contract") and Chain Studio
+turns it into the JSON-RPC request, sends it to Robinhood Chain and decodes the answer. It shows the request it
+sent, so it doubles as a way to learn the RPC.
+
+<img src="docs/images/chain-studio.png" alt="Chain Studio" width="100%">
+
+### Developers and MCP
+
+The developers page documents every endpoint with a "Try it" button that calls the live API. The MCP page is a
+small console for the MCP server: pick a tool, edit the arguments, and watch the actual JSON-RPC frames go back
+and forth.
+
+<img src="docs/images/developers.png" alt="Developers reference" width="100%">
+
+<img src="docs/images/mcp.png" alt="MCP server playground" width="100%">
+
+### On a phone
+
+The layout is built for phones as well. Every page works at 390 px wide without sideways scrolling, and the
+menu collapses into a sheet.
+
+<img src="docs/images/mobile.png" alt="Oravis on a phone: home, markets, Whale Hunt and MCP" width="100%">
+
+## How it is put together
+
+<img src="docs/images/architecture.png" alt="Architecture: upstream APIs, one Node process, browser and agents" width="100%">
+
+Oravis is one Node process. It polls the upstream APIs on fixed timers, keeps the current state in memory,
+computes the analytics on top of it and serves everything from the same port: the static app, `/api/v1`, the
+`/api/v1/stream` event stream and `/mcp`.
+
+A few decisions that shape the code:
+
+- **One poller per source, shared by everyone.** A thousand visitors do not mean a thousand calls to
+  Hyperliquid. The server fetches once and fans the result out over SSE every two seconds. This matters because
+  the upstream limits are per IP (Hyperliquid allows roughly 1,200 request weight per minute).
+- **No front-end build step.** `public/` is plain ES modules served as they are. You can open any file and read
+  exactly what runs in the browser. The one exception is the Privy login, which is a React component and is
+  bundled once into `public/js/vendor/privy/` (see [Rebuilding the Privy bundle](#rebuilding-the-privy-bundle)).
+- **A JSON file instead of a database.** Social data (posts, follows, points, duels, builder codes) is small,
+  and every write is already rate limited and signature checked. It lives in one file under `DATA_DIR`,
+  written to a temporary file and renamed, so a crash cannot leave half a file behind. If the community
+  outgrows that, `server/store.js` is the only module that needs to change.
+- **Signatures, not passwords.** Every write is tied to a wallet by an EIP-191 signature that the server
+  verifies itself. There is no user table to leak.
+
+## Where the numbers come from
+
+| Source | What we read | How often |
 | --- | --- | --- |
-| Landing | `/` | Blur-reveal hero, Ask box, floating live market cards, rolling ticker (books, 24h volume, top book, Robinhood Chain block) |
-| Core | `/markets`, `/markets/:id`, `/feed`, `/stake`, `/agents`, `/vault`, `/portfolio` | Outcome books (cards, table, catalysts, trade tape, parlay recipes), market detail with live order book and price history, signed social feed, signal agents, wallet portfolio |
-| Trading desks | `/hunt`, `/arbitrage`, `/range`, `/hedge`, `/duels`, `/precompiles` | Perp liquidation radar, Dutch-book partition scanner, range probability curves, perp hedge rails, 1v1 duels, plain-English Robinhood Chain RPC console |
-| Ecosystem & build | `/builders`, `/profile`, `/trader/:address`, `/leaderboard`, `/makers`, `/points`, `/create`, `/mcp`, `/developers` | Builder codes and action links (`/x/:slug`), profiles, leaderboards, maker quote arena, Season 1 points, market proposals, MCP server, API reference |
-| Coming soon | `/dark-pool`, `/zero-loss`, `/privacy` | Honest roadmap pages with the live context that already exists |
+| Polymarket Gamma API | Markets, events, tags, outcome prices | every 20 s (tags every 60 s) |
+| Polymarket CLOB | Order books, in batches via `POST /books` | on demand, cached briefly |
+| Polymarket Data API v2 | Price history, trades, leaderboards, positions | on demand |
+| Hyperliquid info API | Mid prices | every 3 s |
+| | Asset contexts (funding, open interest, 24h change) | every 15 s |
+| | Whale accounts and their positions | every 15 s, in batches |
+| | Hourly candles for volatility | every 15 min |
+| Hyperliquid stats | Perp leaderboard | every 6 h |
+| Robinhood Chain RPC | Head block | every 2 s |
+| | Gas price | every 15 s |
+| Anthropic API (optional) | Claude narration for Ask Oravis | per question |
 
-## Data sources
+Robinhood Chain is an Arbitrum Orbit L2 with chain ID 4663 (`0x1237`) and ETH for gas. The public RPC is
+`https://rpc.mainnet.chain.robinhood.com` and the explorer is `https://robinhoodchain.blockscout.com`.
 
-* **Robinhood Chain mainnet** (chain ID 4663, Arbitrum Orbit L2, ETH gas). Head block and gas are read from
-  `https://rpc.mainnet.chain.robinhood.com`, and wallet balances and transaction counts come from the same RPC.
-  The explorer is `https://robinhoodchain.blockscout.com`.
-* **Outcome books:** Polymarket public APIs (Gamma for markets, CLOB for order books, Data API v2 for prices history,
-  trades, leaderboards and positions).
-* **Perps:** the Hyperliquid public info API (marks, contexts, positions, candles, leaderboard).
-* **AI narration (optional):** Claude via the Anthropic API when `ANTHROPIC_API_KEY` is set. Without a key, the
-  built-in "Oravis Engine" writes the answers from the same live data.
+## The math, briefly
 
-Oravis does not execute trades. Trade buttons open the market on its source venue, and combo slips are priced and
-quoted live by three quote engines. On-chain settlement on Robinhood Chain is on the roadmap.
+None of this is novel, but it helps to know exactly what the screens compute.
 
-## Run locally
+**Partition arbitrage.** For an event where exactly one of *n* outcomes resolves YES:
 
-Requirements: Node.js 20.12 or newer (22 LTS recommended).
+```
+taker edge = 1 - Σ best_ask(YES_i)        buy one of every YES, one of them pays $1
+sell edge  = Σ best_bid(YES_i) - 1        sell one of every YES
+maker edge = 1 - Σ min(best_bid_i + tick, best_ask_i)
+```
+
+Edges are shown in basis points. The fillable size is the smallest top-of-book size across the legs, because one
+thin leg caps the whole set.
+
+**Parlays.** Legs are picked from binary or match books with at least $15,000 of liquidity, never two from the
+same event, and at most half of them (rounded up) from one category, so the legs are not obviously correlated. The price is the
+product of the leg prices and the multiplier is its inverse. The three quote engines differ only in which price
+they use per leg: the mid, the best ask, or the volume-weighted price of walking the asks for your stake.
+
+**Touch probability.** For a perp position at distance *d* (as a log return) from its liquidation price, with
+hourly volatility σ measured from the coin's recent candles, the chance of touching within *h* hours uses the
+reflection principle:
+
+```
+P(touch) = 2 · (1 - Φ(d / (σ · √h)))
+harpoon  = 1 / P(touch)        shield = 1 / (1 - P(touch))
+```
+
+This is a model, not a market price. The UI labels it "model odds" and says so next to every ticket.
+
+**Range curves.** Bucket markets for the same asset and settlement date are sorted by strike and normalised
+into a probability mass function. The mean, mode and the "book overround" (how far the mids sum above 100%) come
+from that.
+
+## Wallets and identity
+
+Connect Wallet opens [Privy](https://privy.io). Visitors can use a browser wallet (MetaMask, Rabby and anything
+else that announces itself through EIP-6963), Robinhood Wallet, Coinbase Wallet, WalletConnect, or sign in with
+email and get an embedded wallet. Robinhood Chain is configured as the default chain.
+
+Privy only handles the login. Ownership is then proven to Oravis directly: the wallet signs a sign-in message,
+and the server recovers the address from the signature with secp256k1 and compares it. The message looks like
+this:
+
+```
+oravis.app wants you to sign in with your Ethereum account:
+0x1f2e...c0de
+
+Sign in to Oravis. This request will not trigger a blockchain transaction or cost any gas fees.
+
+URI: https://oravis.app
+Version: 1
+Chain ID: 4663
+Nonce: d15e0d14d9cb27bde0a6394c
+Issued At: 2026-12-21T06:55:12.031Z
+```
+
+The nonce is single use and expires after 10 minutes. A successful sign-in returns a random bearer token that
+lasts 14 days. Each write after that (a post, a follow, a duel, a check-in) carries its own signed message naming
+the action, the wallet and a timestamp, and the server verifies that signature too. Write routes are limited to
+30 requests per minute per IP.
+
+If the Privy bundle cannot load (an ad blocker, no network to Privy, the single-file build), Connect Wallet falls
+back to a built-in picker that talks to browser wallets directly. Set `PRIVY_APP_ID=off` to always use it.
+
+## What is not live yet
+
+Being specific about this is part of the product:
+
+- **$ORVS** has no contract yet. The ticker shows "CA: Coming soon" until `TOKEN_CA` is set.
+- **Staking and the vault** show their planned rules and the live data they will use, but the forms are disabled
+  because the contracts are not deployed.
+- **Trading** happens on the source venue. Oravis prices and quotes; it does not hold funds or route orders.
+- **Dark Pool, Zero-Loss Parlays, Privacy (shielded balances) and x402 pay-per-call** are roadmap pages.
+- **Duels** settle for reputation points when the market resolves. No money moves.
+
+## Running it locally
+
+You need Node.js 20.12 or newer. Node 22 is what we run in production.
 
 ```bash
-npm install
+git clone https://github.com/oravisapp/oravis.git
+```
+
+```bash
+cd oravis && npm install
 ```
 
 ```bash
 npm start
 ```
 
-Open http://localhost:3000. The first page load shows live data within a few seconds while the pollers warm up.
+Open http://localhost:3000. The first page load shows data within a few seconds while the pollers warm up.
+`npm run dev` restarts the server when a file in `server/` changes.
 
-For development with auto-restart:
-
-```bash
-npm run dev
-```
+Social data is written to `./data/db.json`. Delete the file to start over.
 
 ## Configuration
 
-Copy `.env.example` to `.env`. The server loads it automatically. Every setting is optional:
+Copy `.env.example` to `.env`; the server reads it on start. Everything is optional.
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | HTTP port (default 3000) |
-| `DATA_DIR` | Folder for the JSON database (default `./data`). Use a persistent disk in production. |
-| `PUBLIC_URL` | Public base URL for absolute links in share cards |
-| `TOKEN_CA` | $ORVS contract address. Empty shows "CA: Coming soon". |
-| `X_URL`, `X_HANDLE` | Official X account, default [@oravisapp](https://x.com/oravisapp). `X_URL=off` hides the X links. |
-| `ANTHROPIC_API_KEY` | Enables Claude narration in Ask Oravis |
-| `AI_MODEL` | Claude model for narration (default `claude-opus-5-5`) |
-| `RH_RPC` | Private Robinhood Chain RPC endpoint (defaults to the public mainnet RPC) |
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `DATA_DIR` | `./data` | Where `db.json` lives. Put it on a persistent disk in production. |
+| `PUBLIC_URL` | request host | Absolute base URL used in share cards and the sign-in message |
+| `PRIVY_APP_ID` | the Oravis app | Privy app for Connect Wallet. `off` uses the built-in picker. |
+| `TOKEN_CA` | empty | $ORVS contract address. Empty shows "CA: Coming soon". |
+| `X_URL`, `X_HANDLE` | `https://x.com/oravisapp`, `@oravisapp` | X links in the header and footer. `X_URL=off` hides them. |
+| `ANTHROPIC_API_KEY` | empty | Lets Claude write the Ask Oravis answers. Without it the built-in engine answers. |
+| `AI_MODEL` | `claude-opus-5-5` | Claude model used for those answers |
+| `RH_RPC` | public RPC | A private Robinhood Chain RPC, if you have one |
+| `RH_EXPLORER` | Blockscout | Explorer used for links |
 
-## Deploy
+The Privy app id is public by design (it ships to every browser). The Anthropic key is not: keep it in the host's
+secret settings, never in the repository.
 
-Oravis is one Node process: it serves the static app, the REST/SSE API and the MCP endpoint, and runs the
-background pollers. It needs a host that keeps a process running (not a serverless function) and, for the
-social features, a persistent disk for `DATA_DIR`.
+## Deploying to Render
 
-**Render:** push this folder to a Git repository and create a new Blueprint. `render.yaml` provisions a web service
-with a 1 GB disk mounted at `/var/data`. Set `TOKEN_CA` and `ANTHROPIC_API_KEY` in the dashboard
-when you have them.
+`render.yaml` describes the whole service, so a deploy is mostly clicking through.
 
-**Railway / Fly.io / any Docker host:**
+1. In Render, choose **New > Blueprint** and pick this repository. Render reads `render.yaml` and creates a
+   Node web service called `oravis` on the Starter instance with a 1 GB disk mounted at `/var/data`. The disk is
+   why it is not on the free instance: free services cannot keep files between deploys, and the social data
+   would vanish.
+2. When asked for the secret values, fill in `ANTHROPIC_API_KEY` if you want Claude narration, and leave
+   `TOKEN_CA` empty until the token exists.
+3. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render
+   gives it), and `/health` should answer with `"ok": true` and the number of books loaded.
+
+### Pointing oravis.app at it
+
+`render.yaml` already lists `oravis.app` as a custom domain, and Render adds `www.oravis.app` and redirects it to
+the root. At your DNS provider, add:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| `A` | `@` (oravis.app) | `216.24.57.1` |
+| `CNAME` | `www` | `oravis.onrender.com` (your service's onrender.com host) |
+
+If your provider supports `ALIAS`, `ANAME` or CNAME flattening, you can point `@` at the onrender.com host
+instead of the IP. On Cloudflare, use a CNAME for the root (Cloudflare flattens it) and set the proxy to
+"DNS only" until Render has issued the certificate.
+
+Remove any `AAAA` records on the domain; Render serves over IPv4 and a stray AAAA record sends some visitors
+nowhere. If the domain has `CAA` records, allow `letsencrypt.org` and `pki.goog`, since Render issues certificates
+from either. Then press **Verify** under Settings > Custom Domains. The certificate is issued automatically,
+usually within minutes of DNS resolving.
+
+Finally, in the Privy dashboard, add `https://oravis.app` and `https://www.oravis.app` under **Allowed domains**
+for the app, plus `http://localhost:3000` if you develop locally. While the list is empty the login works from any
+site, which is handy for testing and not what you want once the app is public.
+
+## Other ways to host it
+
+Any host that keeps a Node process running works. Serverless functions do not, because the pollers and the event
+stream need a long-lived process.
+
+**Docker:**
 
 ```bash
 docker build -t oravis .
@@ -88,7 +362,7 @@ docker build -t oravis .
 docker run -d -p 3000:3000 -v oravis-data:/data --name oravis oravis
 ```
 
-**VPS (Ubuntu) with a process manager:**
+**A VPS with a process manager:**
 
 ```bash
 npm ci --omit=dev
@@ -98,78 +372,168 @@ npm ci --omit=dev
 PORT=3000 DATA_DIR=/var/lib/oravis npx pm2 start server/index.js --name oravis
 ```
 
-Put Nginx or Caddy in front for HTTPS. For the live stream (`/api/v1/stream`), turn off proxy buffering
-(`proxy_buffering off;` in Nginx). Caddy handles server-sent events out of the box.
+Put Caddy or Nginx in front for TLS. With Nginx, turn off buffering for the event stream
+(`proxy_buffering off;` on `/api/v1/stream`), otherwise ticks arrive in bursts. Caddy needs nothing special.
 
-## Single-file HTML build
-
-`npm run build:html` writes `dist/oravis.html`: the whole site in one file (app, styles, fonts, logo and the
-server engine). Open it straight from disk or upload it to any static host. The engine runs inside the page and
-reads live data directly from Polymarket, Hyperliquid and Robinhood Chain (all three allow browser access), and
-polls them more gently than the Node server because it runs once per visitor.
-
-What differs from the Node deployment:
-
-- Pages use hash URLs (`oravis.html#/markets`), since a file on disk cannot rewrite its path.
-- Wallet-signed data (posts, follows, points, duels, builder codes, action links) is verified the same way but
-  stored in that browser's localStorage, so it is not shared between visitors. Use the Node server for a shared
-  community.
-- The REST, SSE and MCP endpoints answer the page itself; outside apps and AI agents need the Node server.
-- No Claude narration: an API key never goes into a public file. Ask Oravis uses its built-in engine.
-- Browser wallets such as MetaMask usually do not run on `file://` pages. Host the file (any static host over HTTPS)
-  to connect a wallet.
-
-Non-secret settings can be baked in at build time: `TOKEN_CA`, `X_URL`, `X_HANDLE`, `PUBLIC_URL`, `RH_RPC`.
+## Single-file build
 
 ```bash
-TOKEN_CA=0x... npm run build:html
+npm run build:html
 ```
 
-## API overview
+This writes `dist/oravis.html`, about 1 MB, with the app, styles, fonts, logo and the server engine inlined. The
+engine runs inside the page and reads Polymarket, Hyperliquid and Robinhood Chain directly (all three allow
+browser requests), polling more gently because it runs once per visitor instead of once per server.
 
-* `GET /api/v1/status`: brand, chain, engine and a full live snapshot
-* `GET /api/v1/stream`: server-sent events, a `tick` snapshot every 2 seconds
-* `GET /api/v1/boards`, `/markets/:id`, `/book/:token`, `/history/:token`, `/search`, `/trades`
-* `GET /api/v1/arbitrage`, `/parlay`, `POST /parlay/price`, `POST /parlay/quote`, `/makers/roster`, `/range`, `/hedge`
-* `GET /api/v1/whales`, `/perps/markets`, `/perps/candles/:coin`, `/perps/xray/:address`
-* `POST /api/v1/rpc`: read-only Robinhood Chain JSON-RPC relay (eth_* reads only)
-* `GET /api/v1/chain`, `/chain/wallet/:address`, `/portfolio/:address`, `/leaderboard/outcomes`, `/leaderboard/perps`
-* `POST /api/v1/agent`: Ask Oravis
-* Wallet-signed social endpoints under `/api` (`auth/*`, `v1/feed`, `v1/posts`, `v1/profile`, `v1/builders`, `v1/links`,
-  `v1/proposals`, `v1/duels`, `v1/points`, `v1/checkin`)
-* `POST /mcp`: Model Context Protocol (Streamable HTTP, protocol 2025-06-18) with 15 live tools
+It is useful for a quick look or a static host, with real differences from the Node deployment:
 
-The in-app `/developers` page documents every endpoint with live "Try it" buttons.
+- URLs use the hash (`oravis.html#/markets`), because a file cannot rewrite its own path.
+- Signed social data is verified the same way but stored in that browser's localStorage, so visitors do not see
+  each other.
+- The API and MCP endpoints answer only the page itself. Outside agents need the Node server.
+- No Claude narration, because an API key must never go into a public file.
+- Wallet login uses the built-in picker, and most wallets refuse to inject into `file://` pages, so host the file
+  over HTTPS to connect one.
 
-### Connect an AI agent over MCP
+Non-secret settings can be baked in at build time, for example `TOKEN_CA=0x... npm run build:html`.
+
+## API
+
+All endpoints return JSON and allow cross-origin requests. Read endpoints need no key. The full reference, with
+a "Try it" button for each endpoint, is at [oravis.app/developers](https://oravis.app/developers).
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /api/v1/status` | Brand, chain, engine and a full live snapshot |
+| `GET /api/v1/stream` | Server-sent events, a `tick` snapshot every 2 s |
+| `GET /api/v1/boards` | Live books (`?limit`, `?sort`, `?category`) |
+| `GET /api/v1/markets/:id` | One market with outcomes and token ids |
+| `GET /api/v1/book/:token` | Order book for an outcome token |
+| `GET /api/v1/history/:token` | Price history |
+| `GET /api/v1/search?q=` | Search across live books |
+| `GET /api/v1/trades` | Recent prints |
+| `GET /api/v1/arbitrage` | The partition scan described above |
+| `GET /api/v1/parlay` | A suggested parlay. `POST /parlay/price` and `/parlay/quote` price your own legs. |
+| `GET /api/v1/makers/roster` | Books ranked by depth near the mid |
+| `GET /api/v1/range?asset=BTC` | Range distributions |
+| `GET /api/v1/hedge` | Hedge rails for a position (`?address`, `?coin`, `?budget`) |
+| `GET /api/v1/whales` | Perp positions closest to liquidation |
+| `GET /api/v1/perps/markets`, `/perps/candles/:coin`, `/perps/xray/:address` | Perp marks, candles, any account |
+| `GET /api/v1/chain`, `/chain/wallet/:address` | Robinhood Chain head and a wallet's balance and nonce |
+| `POST /api/v1/rpc` | Read-only Robinhood Chain JSON-RPC relay (`eth_*` reads only) |
+| `GET /api/v1/portfolio/:address` | Outcome positions and perps for one wallet |
+| `GET /api/v1/leaderboard/outcomes`, `/leaderboard/perps` | Leaderboards |
+| `POST /api/v1/agent` | Ask Oravis a question |
+
+Signed endpoints for the social side live under `/api/auth/*` and `/api/v1/{feed,posts,profile,builders,links,proposals,duels,points,checkin}`.
+
+A few examples:
 
 ```bash
-claude mcp add --transport http oravis https://YOUR-DOMAIN/mcp
+curl -s 'https://oravis.app/api/v1/boards?limit=3&sort=vol24'
 ```
 
-## Security model
+```bash
+curl -s 'https://oravis.app/api/v1/arbitrage'
+```
 
-* Sign-in is a SIWE-style EIP-191 message (`Chain ID: 4663`, a one-time nonce and a 10-minute expiry), verified
-  server-side with secp256k1 public-key recovery. It never triggers a transaction or gas.
-* Every write action (post, profile, builder code, action link, proposal, duel, check-in) carries its own signed
-  message, which names the action, the wallet and a fresh timestamp. The server re-verifies the signature.
-* Sessions are random bearer tokens that expire after 14 days. Per-IP rate limits protect the write routes.
+```bash
+curl -N 'https://oravis.app/api/v1/stream'
+```
+
+```bash
+curl -s -X POST 'https://oravis.app/api/v1/agent' -H 'content-type: application/json' -d '{"prompt":"hedge my BTC long"}'
+```
+
+## MCP server
+
+`/mcp` speaks the Model Context Protocol over Streamable HTTP (protocol version `2025-06-18`). All 15 tools are
+read-only and free to call.
+
+```bash
+claude mcp add --transport http oravis https://oravis.app/mcp
+```
+
+| Tool | What it does |
+| --- | --- |
+| `list_markets` | Live books by 24h volume, optional category |
+| `search_markets` | Full-text search over live books |
+| `get_market` | One market with prices, volume, liquidity and token ids |
+| `get_orderbook` | Bids and asks for an outcome token |
+| `scan_arbitrage` | The partition scan |
+| `build_parlay` | An N-leg parlay from liquid, unrelated books, priced at the asks |
+| `whale_radar` | Perp positions closest to liquidation with touch odds |
+| `perp_xray` | Positions, liquidation prices and margin for any address |
+| `hedge_rails` | Outcome-market hedges for a perp position |
+| `range_curve` | Implied settlement distribution for BTC, ETH, SOL or XRP |
+| `trade_tape` | Latest prints above a minimum size |
+| `leaderboard` | Top traders by volume or PnL |
+| `chain_status` | Robinhood Chain head block, gas and network details |
+| `wallet_balance` | ETH balance and transaction count on Robinhood Chain |
+| `ask_agent` | A plain-English question, answered from live data |
 
 ## Project layout
 
 ```
-server/            Express app, live-data pollers, analytics, auth, social store, MCP server
-  index.js         entry point (static files, API, MCP, SPA fallback with share-card meta)
-  polymarket.js    outcome books, order books, history, trades, leaderboards
-  hyperliquid.js   perp marks, whale positions, liquidation cliffs, volatility
-  chain.js         Robinhood Chain RPC (head block, gas, wallets)
-  analytics.js     arbitrage, parlays, range curves, hedge rails, maker quotes
-  agent.js         Ask Oravis (intent routing + optional Claude narration)
-  social.js        wallet-signed social, builders, links, proposals, duels, points
-  persist.js       disk persistence for the JSON store
-public/            single-page app (no build step)
-  js/core/         router, store/SSE, wallet, UI shell, charts, dot-matrix background
-  js/pages/        one module per page
-  css/             design system and page styles
-standalone/        single-file build: in-page engine, browser shims (express, crypto, localStorage), build script
+server/              the Node process
+  index.js           static files, API, MCP, SPA fallback with share-card tags
+  config.js          every setting and its default
+  polymarket.js      books, order books, history, trades, leaderboards
+  hyperliquid.js     marks, whale positions, liquidation distance, volatility
+  chain.js           Robinhood Chain head, gas, wallets
+  analytics.js       arbitrage, parlays, range curves, hedge rails, maker quotes
+  agent.js           Ask Oravis: intent routing, optional Claude narration
+  signals.js         the two signal agents and their ledger
+  auth.js            EIP-191 sign-in and per-action signature checks
+  social.js          posts, follows, builder codes, links, proposals, duels
+  points.js          Season 1 rules and tiers
+  mcp.js             MCP server and tool definitions
+  store.js           in-memory store
+  persist.js         atomic writes of the store to DATA_DIR
+public/              the browser app, plain ES modules
+  js/core/           router, live store, wallet, shell, charts, dot background
+  js/pages/          one module per page
+  js/vendor/privy/   the bundled Privy login (generated, see below)
+  css/               design tokens and page styles
+privy/               source of the Privy login island
+standalone/          the single-file build: in-page engine and browser shims
+docs/images/         the pictures in this file
 ```
+
+### Rebuilding the Privy bundle
+
+The Privy login is the only React code in the project. Its source is `privy/connector.jsx`; the bundled output
+in `public/js/vendor/privy/` is committed so the server can run without a build step and deploys stay a plain
+`npm ci --omit=dev`. After upgrading `@privy-io/react-auth`, rebuild it:
+
+```bash
+npm install && npm run build:privy
+```
+
+The entry file is about 200 KB and loads its chunks lazily, and none of it is fetched until a visitor points at a
+Connect button.
+
+## Rough edges
+
+Things we know about and have not fully solved:
+
+- **Shared IPs and Hyperliquid.** If you run the server and also open the single-file build from the same
+  network, both count against the same per-IP budget and you can see occasional `429` responses. The pollers
+  back off and recover on their own, but whale data can lag by a cycle.
+- **The public Robinhood Chain RPC** sometimes returns a duplicated `Access-Control-Allow-Origin` header. Browsers
+  reject that response, so the single-file build retries. The Node server is not affected.
+- **Ended markets** drop out of the source API quickly. Old links to them show "This market is not live anymore or does not exist."
+- **The JSON store** is fine for thousands of users, not millions. It is one module to swap.
+- **Model odds are a model.** The touch probability assumes a random walk with recent volatility; real markets
+  jump. Treat it as a ranking, not a price.
+
+## Disclaimers
+
+Oravis is an independent project. It is not affiliated with, endorsed by or sponsored by Polymarket,
+Hyperliquid, Robinhood or Privy; their names are used only to say where data and services come from.
+
+Nothing in the app or in this repository is financial advice. Prices and probabilities come from third-party
+venues and can be stale, wrong or unavailable. Prediction markets and perps can lose you all of what you put in,
+and they are restricted or illegal in some places. Check the rules where you live.
+
+There is no license file yet, so default copyright applies to this code. Please ask before reusing it.
