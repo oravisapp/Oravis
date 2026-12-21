@@ -57,10 +57,10 @@ export function startBackground(canvas) {
   let intensity = 1; // pages can soften the field
   const t0 = performance.now();
 
-  // Brightness buckets: dot radius grows with intensity (halftone), colour runs from the logo's cool grey to its lavender white.
+  // Brightness buckets: dot radius grows with intensity (halftone), colour runs from the logo's cool grey toward its ink.
   const fills = Array.from({ length: BUCKETS }, (_, k) => {
     const v = (k + 1) / BUCKETS;
-    return `rgba(${Math.round(184 + v * 54)},${Math.round(188 + v * 52)},${Math.round(207 + v * 43)},${(0.16 + v * 0.16).toFixed(3)})`;
+    return `rgba(${Math.round(150 - v * 104)},${Math.round(155 - v * 104)},${Math.round(178 - v * 112)},${(0.22 + v * 0.2).toFixed(3)})`;
   });
   const radius = Array.from({ length: BUCKETS }, (_, k) => 0.6 + ((k + 1) / BUCKETS) * 1.75);
 
@@ -81,7 +81,7 @@ export function startBackground(canvas) {
   function draw(now) {
     const t = (now - t0) / 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#07080f';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, ht);
     const cx = w / 2, cy = ht * 0.46;
     const rx = w * 0.5, ry = ht * 0.52;
