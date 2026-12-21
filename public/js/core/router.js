@@ -48,6 +48,12 @@ let shown = '';
 // The single-file build routes on the URL hash (#/markets?x=1), since a file:// page cannot rewrite its path.
 export const HASH = Boolean(globalThis.ORAVIS_STANDALONE);
 
+// Links shared while useoravis.app was the static build look like /#/markets. On the Node server, open them at
+// their real path before anything reads the URL.
+if (!HASH && typeof location !== 'undefined' && location.hash.startsWith('#/')) {
+  history.replaceState(history.state ?? null, '', location.hash.slice(1) || '/');
+}
+
 function here() {
   if (!HASH) return { pathname: location.pathname, search: location.search, hash: location.hash };
   let raw = location.hash.replace(/^#/, '');
