@@ -86,4 +86,4 @@ fs.writeFileSync(path.join(SITE, 'robots.txt'), `User-agent: *\nAllow: /\n`);
 
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .reduce((n, e) => n + (e.isDirectory() ? size(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0);
-console.log(`wrote dist/site for ${origin} (${(size(SITE) / 1048576).toFixed(1)} MB, Privy ${privy ? 'on' : 'off'}, social API ${process.env.SOCIAL_API || 'in the browser'})`);
+console.log(`wrote dist/site for ${origin} (${(size(SITE) / 1048576).toFixed(1)} MB, Privy ${privy ? 'on' : 'off'}, social API ${process.env.SOCIAL_API && !/^off$/i.test(process.env.SOCIAL_API) ? process.env.SOCIAL_API : 'in the browser'})`);

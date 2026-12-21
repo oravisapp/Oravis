@@ -404,8 +404,10 @@ requests are kept in the Durable Object's own storage so they survive a restart.
    added in the dashboard are replaced by the ones in `wrangler.toml` on the next deploy.
 4. Open `https://oravis.<your-subdomain>.workers.dev/health`. It answers `{"ok":true,"store":"upstash"}` once
    the secrets are in.
-5. In GitHub, under **Settings > Secrets and variables > Actions > Variables**, add a repository variable
-   `SOCIAL_API` with that URL (no trailing slash), then run the Pages workflow again.
+5. Point the site at it. The Pages workflow builds with `SOCIAL_API=https://oravis.oravisapp.workers.dev` by
+   default; for another Worker, add a repository variable `SOCIAL_API` with its URL (no trailing slash) under
+   **Settings > Secrets and variables > Actions > Variables**, or set it to `off` to keep everything in the
+   browser, then run the Pages workflow again.
 
 The Worker answers browsers from `https://useoravis.app`, `https://www.useoravis.app` and any `http://localhost`
 port; `ALLOWED_ORIGINS` in `wrangler.toml` changes the list. Every push to `main` redeploys it. To try it locally:

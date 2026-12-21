@@ -30,7 +30,9 @@ const LOCAL = /^\/(api|mcp|health)(\/|\?|$)/;
 const isLocal = (url) => typeof url === 'string' && LOCAL.test(url);
 
 // The routes of server/social.js (see worker/index.js, which serves the same list).
-const SOCIAL_API = String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim().replace(/\/+$/, '');
+const SOCIAL_API = /^off$/i.test(String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim())
+  ? ''
+  : String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim().replace(/\/+$/, '');
 const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin))(\/|\?|$)/;
 const isSocial = (url) => Boolean(SOCIAL_API) && typeof url === 'string' && SOCIAL.test(url);
 

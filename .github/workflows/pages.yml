@@ -1,9 +1,9 @@
 # Publishes the static site (npm run build:pages) to GitHub Pages on every push to main.
 # One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions,
 # then Custom domain: useoravis.app and Enforce HTTPS.
-# Optional repository variable (Settings > Secrets and variables > Actions > Variables):
-#   SOCIAL_API  URL of the social API Worker (worker/), e.g. https://oravis.<account>.workers.dev.
-#               Unset, sign-ins, posts and points stay in each visitor's browser.
+# SOCIAL_API is the URL of the social API Worker (worker/). It defaults to the live Worker below; a repository
+# variable of the same name (Settings > Secrets and variables > Actions > Variables) overrides it, and "off"
+# keeps sign-ins, posts and points in each visitor's browser.
 name: Pages
 
 on:
@@ -32,7 +32,7 @@ jobs:
       - run: npm ci
       - run: npm run build:pages
         env:
-          SOCIAL_API: ${{ vars.SOCIAL_API }}
+          SOCIAL_API: ${{ vars.SOCIAL_API || 'https://oravis.oravisapp.workers.dev' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/site
