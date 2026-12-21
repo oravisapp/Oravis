@@ -50,7 +50,7 @@ export function issueNonce(address, host) {
   if (!isAddress(address)) throw new Error('invalid address');
   const nonce = crypto.randomBytes(12).toString('hex');
   const issuedAt = new Date().toISOString();
-  const domain = host || 'oravis.app';
+  const domain = host || 'useoravis.app';
   const message = [
     `${domain} wants you to sign in with your Ethereum account:`,
     address,

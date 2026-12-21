@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://oravis.app">oravis.app</a> ·
+  <a href="https://useoravis.app">useoravis.app</a> ·
   <a href="https://x.com/oravisapp">@oravisapp</a> ·
   <a href="#mcp-server">MCP endpoint</a> ·
   <a href="#deploying-to-render">Deploy your own</a>
@@ -239,12 +239,12 @@ and the server recovers the address from the signature with secp256k1 and compar
 this:
 
 ```
-oravis.app wants you to sign in with your Ethereum account:
+useoravis.app wants you to sign in with your Ethereum account:
 0x1f2e...c0de
 
 Sign in to Oravis. This request will not trigger a blockchain transaction or cost any gas fees.
 
-URI: https://oravis.app
+URI: https://useoravis.app
 Version: 1
 Chain ID: 4663
 Nonce: d15e0d14d9cb27bde0a6394c
@@ -324,14 +324,14 @@ secret settings, never in the repository.
 3. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render
    gives it), and `/health` should answer with `"ok": true` and the number of books loaded.
 
-### Pointing oravis.app at it
+### Pointing useoravis.app at it
 
-`render.yaml` already lists `oravis.app` as a custom domain, and Render adds `www.oravis.app` and redirects it to
+`render.yaml` already lists `useoravis.app` as a custom domain, and Render adds `www.useoravis.app` and redirects it to
 the root. At your DNS provider, add:
 
 | Type | Name | Value |
 | --- | --- | --- |
-| `A` | `@` (oravis.app) | `216.24.57.1` |
+| `A` | `@` (useoravis.app) | `216.24.57.1` |
 | `CNAME` | `www` | `oravis.onrender.com` (your service's onrender.com host) |
 
 If your provider supports `ALIAS`, `ANAME` or CNAME flattening, you can point `@` at the onrender.com host
@@ -343,7 +343,7 @@ nowhere. If the domain has `CAA` records, allow `letsencrypt.org` and `pki.goog`
 from either. Then press **Verify** under Settings > Custom Domains. The certificate is issued automatically,
 usually within minutes of DNS resolving.
 
-Finally, in the Privy dashboard, add `https://oravis.app` and `https://www.oravis.app` under **Allowed domains**
+Finally, in the Privy dashboard, add `https://useoravis.app` and `https://www.useoravis.app` under **Allowed domains**
 for the app, plus `http://localhost:3000` if you develop locally. While the list is empty the login works from any
 site, which is handy for testing and not what you want once the app is public.
 
@@ -400,7 +400,7 @@ Non-secret settings can be baked in at build time, for example `TOKEN_CA=0x... n
 ## API
 
 All endpoints return JSON and allow cross-origin requests. Read endpoints need no key. The full reference, with
-a "Try it" button for each endpoint, is at [oravis.app/developers](https://oravis.app/developers).
+a "Try it" button for each endpoint, is at [useoravis.app/developers](https://useoravis.app/developers).
 
 | Endpoint | What it returns |
 | --- | --- |
@@ -430,19 +430,19 @@ Signed endpoints for the social side live under `/api/auth/*` and `/api/v1/{feed
 A few examples:
 
 ```bash
-curl -s 'https://oravis.app/api/v1/boards?limit=3&sort=vol24'
+curl -s 'https://useoravis.app/api/v1/boards?limit=3&sort=vol24'
 ```
 
 ```bash
-curl -s 'https://oravis.app/api/v1/arbitrage'
+curl -s 'https://useoravis.app/api/v1/arbitrage'
 ```
 
 ```bash
-curl -N 'https://oravis.app/api/v1/stream'
+curl -N 'https://useoravis.app/api/v1/stream'
 ```
 
 ```bash
-curl -s -X POST 'https://oravis.app/api/v1/agent' -H 'content-type: application/json' -d '{"prompt":"hedge my BTC long"}'
+curl -s -X POST 'https://useoravis.app/api/v1/agent' -H 'content-type: application/json' -d '{"prompt":"hedge my BTC long"}'
 ```
 
 ## MCP server
@@ -451,7 +451,7 @@ curl -s -X POST 'https://oravis.app/api/v1/agent' -H 'content-type: application/
 read-only and free to call.
 
 ```bash
-claude mcp add --transport http oravis https://oravis.app/mcp
+claude mcp add --transport http oravis https://useoravis.app/mcp
 ```
 
 | Tool | What it does |
