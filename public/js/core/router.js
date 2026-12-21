@@ -65,7 +65,14 @@ export const routeSearch = () => here().search;
 export const appUrl = (to) => (HASH ? `${location.href.split('#')[0]}#${to}` : `${location.origin}${to}`);
 
 /** Base URL that outside clients use for the REST and MCP endpoints. */
-export const apiOrigin = () => (HASH ? (globalThis.ORAVIS_ENV?.PUBLIC_URL || 'https://useoravis.app').replace(/\/+$/, '') : location.origin);
+export const apiOrigin = () => {
+  if (!HASH) return location.origin;
+  const env = globalThis.ORAVIS_ENV || {};
+  return (env.API_ORIGIN || env.PUBLIC_URL || 'https://useoravis.app').replace(/\/+$/, '');
+};
+
+/** True when the docs point at a Node server on this machine because no public one is deployed yet. */
+export const apiIsLocal = () => HASH && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(apiOrigin());
 
 function setUrl(next, replace) {
   history[replace ? 'replaceState' : 'pushState'](history.state ?? {}, '', HASH ? `#${next}` : next);

@@ -6,7 +6,7 @@
   <a href="https://useoravis.app">useoravis.app</a> ·
   <a href="https://x.com/oravisapp">@oravisapp</a> ·
   <a href="#mcp-server">MCP endpoint</a> ·
-  <a href="#deploying-to-render">Deploy your own</a>
+  <a href="#hosting">Deploy your own</a>
 </p>
 
 # Oravis
@@ -23,6 +23,10 @@ on-chain settlement), the page says **Coming soon** and shows the parts that are
 The same numbers are exposed three ways: the web app, a plain JSON API with a server-sent event stream, and an
 MCP server so Claude or any other agent can ask the same questions the UI does.
 
+For now, useoravis.app is the static build on GitHub Pages. The app and its live data work in full there. The
+public API, the MCP endpoint and the shared social feed arrive when the Node server moves to Render; until then
+you can run that server yourself in a minute (see [Hosting](#hosting)).
+
 <p align="center">
   <img src="docs/images/home.png" alt="Oravis home page with the Ask box and live market cards" width="100%">
 </p>
@@ -37,8 +41,7 @@ MCP server so Claude or any other agent can ask the same questions the UI does.
 - [What is not live yet](#what-is-not-live-yet)
 - [Running it locally](#running-it-locally)
 - [Configuration](#configuration)
-- [Deploying to Render](#deploying-to-render)
-- [Other ways to host it](#other-ways-to-host-it)
+- [Hosting](#hosting)
 - [Single-file build](#single-file-build)
 - [API](#api)
 - [MCP server](#mcp-server)
@@ -311,7 +314,63 @@ Copy `.env.example` to `.env`; the server reads it on start. Everything is optio
 The Privy app id is public by design (it ships to every browser). The Anthropic key is not: keep it in the host's
 secret settings, never in the repository.
 
-## Deploying to Render
+## Hosting
+
+There are two ways to put Oravis online, and useoravis.app is meant to use both in turn: GitHub Pages now,
+Render once the full server is wanted. They build from the same repository, so moving from one to the other is a
+DNS change, not a code change.
+
+| | GitHub Pages | Render |
+| --- | --- | --- |
+| What runs | The static build, with the engine inside each visitor's browser | The Node server |
+| Live markets, perps, chain data | Yes | Yes |
+| Connect Wallet through Privy | Yes | Yes |
+| Posts, points and duels shared between visitors | No, each browser keeps its own | Yes |
+| Public REST API and MCP endpoint | No | Yes |
+| Claude answers in Ask Oravis | No | Yes, with an API key |
+| URLs | `useoravis.app/#/markets` | `useoravis.app/markets` |
+| Cost | Free | Starter instance and a 1 GB disk |
+
+### GitHub Pages (what useoravis.app runs now)
+
+```bash
+npm run build:pages
+```
+
+This writes `dist/site/`: the [single-file build](#single-file-build) as `index.html`, with Privy turned on, plus the
+Privy login bundle, icons, the share image, a `CNAME` for the domain and a `404.html` that sends old path links
+such as `/markets` to `/#/markets`. The workflow in `.github/workflows/pages.yml` builds it and publishes it on
+every push to `main`.
+
+Because there is no server behind the static site, its Developers and MCP pages say so and point their example
+URLs at `http://localhost:3000`, a Node server you run yourself. `API_ORIGIN`, `PAGES_DOMAIN` and `PRIVY_APP_ID`
+change those defaults at build time.
+
+One-time setup in the repository, under **Settings > Pages**:
+
+1. Build and deployment, Source: **GitHub Actions**. The next push (or a manual run of the Pages workflow) publishes
+   the site.
+2. Custom domain: `useoravis.app`, then **Save**.
+3. Once GitHub has issued the certificate, tick **Enforce HTTPS**. Until then the site may not open at all, because
+   `.app` domains only work over HTTPS.
+
+DNS records for useoravis.app:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| `A` | `@` | `185.199.108.153` |
+| `A` | `@` | `185.199.109.153` |
+| `A` | `@` | `185.199.110.153` |
+| `A` | `@` | `185.199.111.153` |
+| `CNAME` | `www` | `oravisapp.github.io` |
+
+Remove any other `A`, `AAAA` or `CNAME` records on `@` and `www` first. GitHub then redirects `www` to the root.
+
+In the Privy dashboard, add `https://useoravis.app` and `https://www.useoravis.app` under **Allowed domains**. Privy
+refuses logins from any origin not on that list once it has entries, so add `http://localhost:3000` too if you
+develop locally.
+
+### Render (the full server)
 
 `render.yaml` describes the whole service, so a deploy is mostly clicking through.
 
@@ -324,30 +383,23 @@ secret settings, never in the repository.
 3. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render
    gives it), and `/health` should answer with `"ok": true` and the number of books loaded.
 
-### Pointing useoravis.app at it
-
-`render.yaml` already lists `useoravis.app` as a custom domain, and Render adds `www.useoravis.app` and redirects it to
-the root. At your DNS provider, add:
+`render.yaml` already lists `useoravis.app` as a custom domain, and Render adds `www.useoravis.app` and redirects
+it to the root. To move the domain from GitHub Pages to Render, replace the records above with:
 
 | Type | Name | Value |
 | --- | --- | --- |
-| `A` | `@` (useoravis.app) | `216.24.57.1` |
+| `A` | `@` | `216.24.57.1` |
 | `CNAME` | `www` | `oravis.onrender.com` (your service's onrender.com host) |
 
-If your provider supports `ALIAS`, `ANAME` or CNAME flattening, you can point `@` at the onrender.com host
-instead of the IP. On Cloudflare, use a CNAME for the root (Cloudflare flattens it) and set the proxy to
-"DNS only" until Render has issued the certificate.
+Then press **Verify** under Settings > Custom Domains in Render, and remove the custom domain under Settings > Pages
+on GitHub (or turn Pages off) so the two hosts do not both claim it. Render issues the certificate itself,
+usually within minutes of DNS resolving. If the domain has `CAA` records, allow `letsencrypt.org` and `pki.goog`.
 
-Remove any `AAAA` records on the domain; Render serves over IPv4 and a stray AAAA record sends some visitors
-nowhere. If the domain has `CAA` records, allow `letsencrypt.org` and `pki.goog`, since Render issues certificates
-from either. Then press **Verify** under Settings > Custom Domains. The certificate is issued automatically,
-usually within minutes of DNS resolving.
+If your DNS provider supports `ALIAS`, `ANAME` or CNAME flattening, you can point `@` at the onrender.com host
+instead of the IP. On Cloudflare, use a CNAME for the root and keep the proxy on "DNS only" until Render has issued
+the certificate.
 
-Finally, in the Privy dashboard, add `https://useoravis.app` and `https://www.useoravis.app` under **Allowed domains**
-for the app, plus `http://localhost:3000` if you develop locally. While the list is empty the login works from any
-site, which is handy for testing and not what you want once the app is public.
-
-## Other ways to host it
+### Anywhere else that runs Node
 
 Any host that keeps a Node process running works. Serverless functions do not, because the pollers and the event
 stream need a long-lived process.
@@ -392,15 +444,18 @@ It is useful for a quick look or a static host, with real differences from the N
   each other.
 - The API and MCP endpoints answer only the page itself. Outside agents need the Node server.
 - No Claude narration, because an API key must never go into a public file.
-- Wallet login uses the built-in picker, and most wallets refuse to inject into `file://` pages, so host the file
-  over HTTPS to connect one.
+- Wallet login uses the built-in picker, unless the build bakes a Privy app id and the Privy bundle is served next
+  to the file, which is what `npm run build:pages` does. Most wallets refuse to inject into `file://` pages, so
+  host the file over HTTPS to connect one.
 
 Non-secret settings can be baked in at build time, for example `TOKEN_CA=0x... npm run build:html`.
 
 ## API
 
-All endpoints return JSON and allow cross-origin requests. Read endpoints need no key. The full reference, with
-a "Try it" button for each endpoint, is at [useoravis.app/developers](https://useoravis.app/developers).
+The API is served by the Node server. All endpoints return JSON and allow cross-origin requests, and read
+endpoints need no key. The full reference, with a "Try it" button for each endpoint, is on the
+[Developers page](https://useoravis.app/#/developers); on the static site those buttons answer from the engine in
+your browser.
 
 | Endpoint | What it returns |
 | --- | --- |
@@ -427,32 +482,35 @@ a "Try it" button for each endpoint, is at [useoravis.app/developers](https://us
 
 Signed endpoints for the social side live under `/api/auth/*` and `/api/v1/{feed,posts,profile,builders,links,proposals,duels,points,checkin}`.
 
-A few examples:
+A few examples, against a server started with `npm start`. Once the Node server runs on useoravis.app, the
+same paths work there.
 
 ```bash
-curl -s 'https://useoravis.app/api/v1/boards?limit=3&sort=vol24'
+curl -s 'http://localhost:3000/api/v1/boards?limit=3&sort=vol24'
 ```
 
 ```bash
-curl -s 'https://useoravis.app/api/v1/arbitrage'
+curl -s 'http://localhost:3000/api/v1/arbitrage'
 ```
 
 ```bash
-curl -N 'https://useoravis.app/api/v1/stream'
+curl -N 'http://localhost:3000/api/v1/stream'
 ```
 
 ```bash
-curl -s -X POST 'https://useoravis.app/api/v1/agent' -H 'content-type: application/json' -d '{"prompt":"hedge my BTC long"}'
+curl -s -X POST 'http://localhost:3000/api/v1/agent' -H 'content-type: application/json' -d '{"prompt":"hedge my BTC long"}'
 ```
 
 ## MCP server
 
 `/mcp` speaks the Model Context Protocol over Streamable HTTP (protocol version `2025-06-18`). All 15 tools are
-read-only and free to call.
+read-only and free to call. To use them from Claude Code, start the server and add it:
 
 ```bash
-claude mcp add --transport http oravis https://useoravis.app/mcp
+claude mcp add --transport http oravis http://localhost:3000/mcp
 ```
+
+When the Node server runs on useoravis.app, use `https://useoravis.app/mcp` instead.
 
 | Tool | What it does |
 | --- | --- |
@@ -496,8 +554,9 @@ public/              the browser app, plain ES modules
   js/vendor/privy/   the bundled Privy login (generated, see below)
   css/               design tokens and page styles
 privy/               source of the Privy login island
-standalone/          the single-file build: in-page engine and browser shims
+standalone/          the single-file build (in-page engine, browser shims) and the GitHub Pages build
 docs/images/         the pictures in this file
+.github/workflows/   pages.yml publishes the static site to GitHub Pages
 ```
 
 ### Rebuilding the Privy bundle

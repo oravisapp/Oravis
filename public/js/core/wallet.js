@@ -28,7 +28,12 @@ const PRIVY_URL = '/js/vendor/privy/privy.js';
 let privyCtl = null;
 let privyLoading = null;
 
-const privyAppId = () => (globalThis.ORAVIS_STANDALONE || location.protocol === 'file:' ? '' : state.status?.privy?.appId || '');
+const privyAppId = () => {
+  if (location.protocol === 'file:') return '';
+  // The single-file build carries no Privy bundle unless it is deployed next to one (the GitHub Pages site).
+  if (globalThis.ORAVIS_STANDALONE) return globalThis.ORAVIS_ENV?.PRIVY_APP_ID || '';
+  return state.status?.privy?.appId || '';
+};
 
 export function loadPrivy() {
   const appId = privyAppId();

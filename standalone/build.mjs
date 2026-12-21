@@ -1,6 +1,7 @@
 // Builds dist/oravis.html: the whole Oravis site (app, server engine, styles, fonts, logo) in one HTML file.
 // Usage: npm run build:html
-// Optional, non-secret settings baked into the file: TOKEN_CA, X_URL, X_HANDLE, PUBLIC_URL, RH_RPC, BRAND_NAME, BRAND_TICKER.
+// Optional, non-secret settings baked into the file: TOKEN_CA, X_URL, X_HANDLE, PUBLIC_URL, API_ORIGIN, PRIVY_APP_ID,
+// RH_RPC, RH_EXPLORER, BRAND_NAME, BRAND_TICKER. ORAVIS_OUT changes where the file is written.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,7 @@ import * as esbuild from 'esbuild';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..');
 const PUBLIC = path.join(ROOT, 'public');
-const OUT = path.join(ROOT, 'dist', 'oravis.html');
+const OUT = process.env.ORAVIS_OUT ? path.resolve(process.env.ORAVIS_OUT) : path.join(ROOT, 'dist', 'oravis.html');
 
 const shim = (name) => path.join(here, 'shims', name);
 const ALIASES = {
@@ -61,7 +62,7 @@ css = (await esbuild.transform(css, { loader: 'css', minify: true })).code;
 const svg = fs.readFileSync(path.join(PUBLIC, 'img', 'logo.svg'), 'utf8').replace(/\s+/g, ' ').trim();
 const logo = `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[%#<>\n]/g, (c) => encodeURIComponent(c))}`;
 
-const ENV_KEYS = ['TOKEN_CA', 'X_URL', 'X_HANDLE', 'PUBLIC_URL', 'RH_RPC', 'RH_EXPLORER', 'BRAND_NAME', 'BRAND_TICKER'];
+const ENV_KEYS = ['TOKEN_CA', 'X_URL', 'X_HANDLE', 'PUBLIC_URL', 'API_ORIGIN', 'PRIVY_APP_ID', 'RH_RPC', 'RH_EXPLORER', 'BRAND_NAME', 'BRAND_TICKER'];
 const env = Object.fromEntries(ENV_KEYS.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 
 const safeScript = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');

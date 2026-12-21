@@ -6,7 +6,7 @@ import { icon } from '../core/icons.js';
 import { api, me } from '../core/store.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast } from '../core/overlay.js';
-import { apiOrigin, HASH } from '../core/router.js';
+import { apiOrigin, apiIsLocal, HASH } from '../core/router.js';
 
 export const title = 'MCP Server';
 
@@ -78,7 +78,9 @@ export default async function render(root, { query, isCurrent }) {
       </div>`,
       stats: statsHTML(),
     })}
-    ${HASH ? `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This single-file copy runs the MCP server inside your browser, so the playground answers from this page. AI clients such as Claude Desktop connect to the deployed Node server's <code class="inl">/mcp</code> URL instead.</div></div>` : ''}
+    ${HASH ? (apiIsLocal()
+      ? `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This site is static, so the MCP server runs inside your browser and the playground answers from this page. There is no public MCP endpoint yet. To connect Claude Desktop or another agent, run the Node server from the repository (<code class="inl">npm start</code>) and use its <code class="inl">/mcp</code> URL.</div></div>`
+      : `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This single-file copy runs the MCP server inside your browser, so the playground answers from this page. AI clients such as Claude Desktop connect to the deployed Node server's <code class="inl">/mcp</code> URL instead.</div></div>`) : ''}
     <div id="mcpBody"></div>
   </div>`;
 
