@@ -155,7 +155,12 @@ export default async function render(root, { query, isCurrent }) {
               const on = c && i >= c.lo && i <= c.hi;
               return `<button type="button" class="bin${on ? ' sel' : ''}${i === si ? ' spot' : ''}" data-bin="${i}" style="height:${Math.max(1.2, (x.prob / top) * 100).toFixed(2)}%" aria-label="${esc(rangeTxt(x))}: ${pct(x.prob, 1)}"><span class="rng-tip${i < 2 ? ' l' : i > b.length - 3 ? ' r' : ''}">${esc(rangeTxt(x))}<br>${pct(x.prob, 1)} · ask ${cents(x.ask)}</span><b class="rng-pv${x.prob / top > 0.8 ? ' in' : ''}">${x.prob >= 0.01 ? pct(x.prob, 0) : ''}</b></button>`;
             }).join('')}
-            ${marks.map(([k, x, l]) => `<span class="rng-mark ${k}" style="left:${x.toFixed(2)}%"><em>${esc(l)}</em></span>`).join('')}
+            ${marks.map(([k, x, l]) => {
+              // Labels sit in their own row above the plot so they never cover a bar or its value.
+              // Spot is centred on its line; mean and mode hang to the right, or to the left near the right edge.
+              const side = k === 'spot' ? (x < 10 ? ' l' : x > 90 ? ' r' : '') : (x > 62 ? ' flip' : '');
+              return `<span class="rng-mark ${k}${side}" style="left:${x.toFixed(2)}%"><em>${esc(l)}</em></span>`;
+            }).join('')}
           </div>
           <div class="rng-x">${b.map((x, i) => `<span class="${c && i >= c.lo && i <= c.hi ? 'on' : ''}">${esc(binLbl(x))}</span>`).join('')}</div>
         </div>

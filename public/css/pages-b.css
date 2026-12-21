@@ -258,7 +258,7 @@
 .rng-leg i.spot { width: 2px; height: 12px; background: var(--text); border-radius: 1px; }
 .rng-leg i.mean { width: 2px; height: 12px; background: var(--violet); border-radius: 1px; }
 .rng-leg i.mode { width: 2px; height: 12px; background: var(--warn); border-radius: 1px; }
-.rng-plot { position: relative; margin-top: 30px; padding-left: 34px; }
+.rng-plot { position: relative; margin-top: 68px; padding-left: 34px; }
 .rng-grid { position: absolute; left: 34px; right: 0; top: 0; height: 220px; pointer-events: none; }
 .rng-grid span { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
 .rng-grid em { position: absolute; left: -34px; top: -7px; font: 500 10px var(--mono); color: var(--dim); font-style: normal; }
@@ -267,21 +267,27 @@
 .rng-bins .bin:hover { background: linear-gradient(180deg, rgba(184, 188, 207, 1), rgba(184, 188, 207, 0.374)); }
 .rng-bins .bin.sel { background: linear-gradient(180deg, var(--accent), rgba(7, 8, 15, 0.35)); box-shadow: 0 0 22px rgba(7, 8, 15, 0.18); }
 .rng-bins .bin.spot::after { display: none; }
-.rng-pv { position: absolute; left: 0; right: 0; top: -17px; text-align: center; font: 500 10px var(--mono); color: var(--text-2); pointer-events: none; }
+.rng-pv { position: absolute; left: 0; right: 0; top: -17px; text-align: center; font: 500 10px var(--mono); color: var(--text-2); pointer-events: none; z-index: 3; text-shadow: 0 0 3px #ffffff, 0 0 2px #ffffff; }
 .rng-bins .bin.sel .rng-pv { color: var(--accent); }
-.rng-pv.in { top: 6px; }
-.rng-bins .bin.sel .rng-pv.in { color: #ffffff; }
+.rng-pv.in { top: 6px; text-shadow: none; }
+.rng-bins .bin.sel .rng-pv.in { color: #ffffff; text-shadow: 0 0 3px rgba(7, 8, 15, 0.9), 0 0 2px rgba(7, 8, 15, 0.9); }
 .rng-tip { position: absolute; bottom: calc(100% + 22px); left: 50%; transform: translateX(-50%); padding: 6px 9px; border-radius: 8px; background: #ffffff; border: 1px solid var(--line-2); font: 500 11px/1.45 var(--mono); color: var(--text); white-space: nowrap; pointer-events: none; z-index: 3; display: none; }
 .rng-tip.l { left: 0; transform: none; }
 .rng-tip.r { left: auto; right: 0; transform: none; }
 .rng-bins .bin:hover .rng-tip, .rng-bins .bin:focus-visible .rng-tip { display: block; }
-.rng-mark { position: absolute; top: -8px; bottom: 0; width: 0; border-left: 1.5px dashed var(--text); pointer-events: none; z-index: 2; transition: left 0.6s var(--ease); }
-.rng-mark em { position: absolute; top: -20px; left: 0; transform: translateX(-50%); font: 600 10.5px var(--mono); font-style: normal; white-space: nowrap; color: var(--text); background: rgba(255, 255, 255, 0.9); padding: 1px 5px; border-radius: 4px; }
-.rng-mark.spot { border-left-style: solid; }
-.rng-mark.mean { border-color: var(--violet); top: 0; }
-.rng-mark.mean em { color: var(--violet); top: 2px; transform: translate(5px, 0); }
-.rng-mark.mode { border-color: var(--warn); top: 0; }
-.rng-mark.mode em { color: var(--warn); top: 22px; transform: translate(5px, 0); }
+/* Marker labels live in a three-row lane above the plot (spot, mean, mode), each at the top of its own line,
+   so they never sit on a bar or on a bar's value. */
+.rng-mark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--text); pointer-events: none; z-index: 2; transition: left 0.6s var(--ease); }
+.rng-mark em { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); font: 600 10.5px/16px var(--mono); font-style: normal; white-space: nowrap; color: var(--text); background: rgba(255, 255, 255, 0.94); padding: 0 5px; border-radius: 4px; }
+.rng-mark.spot { top: -46px; border-left-style: solid; }
+.rng-mark.spot.l em { transform: translateX(-6px); }
+.rng-mark.spot.r em { transform: translateX(calc(-100% + 6px)); }
+.rng-mark.mean { top: -28px; border-color: var(--violet); }
+.rng-mark.mean em { color: var(--violet); }
+.rng-mark.mode { top: -10px; border-color: var(--warn); }
+.rng-mark.mode em { color: var(--warn); }
+.rng-mark.mean em, .rng-mark.mode em { transform: translateX(3px); }
+.rng-mark.mean.flip em, .rng-mark.mode.flip em { transform: translateX(calc(-100% - 3px)); }
 .rng-x { display: flex; gap: 4px; margin-top: 6px; }
 .rng-x span { flex: 1; min-width: 0; text-align: center; font: 500 10px var(--mono); color: var(--dim); overflow: hidden; white-space: nowrap; }
 .rng-x span.on { color: var(--accent); }
@@ -326,7 +332,7 @@
   .rng-assets .seg { width: 100%; flex-wrap: nowrap; }
   .rng-assets .seg button { flex: 1; justify-content: center; padding: 0 4px; }
   .rng-assets .seg .ct { display: none; }
-  .rng-plot { padding-left: 0; margin-top: 34px; }
+  .rng-plot { padding-left: 0; margin-top: 64px; }
   .rng-grid { left: 0; }
   .rng-grid em { left: 0; top: -14px; }
   .rng-bins { gap: 2px; height: 190px; }
@@ -337,7 +343,7 @@
   .rng-leg { margin-left: 0; margin-right: 6px; }
   .rng-presets .sp { flex-basis: 100%; }
   .rng-big { font-size: 18px; }
-  .rng-mark em { font-size: 9.5px; }
+  .rng-mark em { font-size: 9.5px; line-height: 15px; }
 }
 
 /* ---------- Maker Arena ---------- */
