@@ -65,7 +65,7 @@ export const routeSearch = () => here().search;
 export const appUrl = (to) => (HASH ? `${location.href.split('#')[0]}#${to}` : `${location.origin}${to}`);
 
 /** Base URL that outside clients use for the REST and MCP endpoints. */
-export const apiOrigin = () => (HASH ? (globalThis.ORAVIS_ENV?.PUBLIC_URL || 'https://your-oravis-server').replace(/\/+$/, '') : location.origin);
+export const apiOrigin = () => (HASH ? (globalThis.ORAVIS_ENV?.PUBLIC_URL || 'https://oravis.app').replace(/\/+$/, '') : location.origin);
 
 function setUrl(next, replace) {
   history[replace ? 'replaceState' : 'pushState'](history.state ?? {}, '', HASH ? `#${next}` : next);

@@ -57,7 +57,9 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
 app.use(express.static(PUBLIC, {
   index: false,
   setHeaders(res, file) {
-    if (/\.(woff2|png|svg|jpg|webp|ico)$/.test(file)) res.set('cache-control', 'public, max-age=604800');
+    // Privy chunks carry a content hash in their file name, so they never change.
+    if (/[\\/]vendor[\\/]privy[\\/]chunks[\\/]/.test(file)) res.set('cache-control', 'public, max-age=31536000, immutable');
+    else if (/\.(woff2|png|svg|jpg|webp|ico)$/.test(file)) res.set('cache-control', 'public, max-age=604800');
     else res.set('cache-control', 'no-cache');
   },
 }));
@@ -69,7 +71,8 @@ app.get('*', (req, res) => {
   if (path.extname(req.path)) return res.status(404).send('Not found');
   // Social crawlers need absolute image URLs.
   const origin = config.publicUrl || `${req.protocol}://${req.get('x-forwarded-host') || req.get('host')}`;
-  let html = INDEX.replace(/content="\/img\/og\.png"/g, `content="${esc(origin)}/img/og.png"`);
+  let html = INDEX.replace(/content="\/img\/og\.png"/g, `content="${esc(origin)}/img/og.png"`)
+    .replace(/(<meta property="og:url" content=")[^"]*"/, `$1${esc(origin + req.path)}"`);
   const m = req.path.match(/^\/x\/([A-Za-z0-9]+)$/);
   if (m && db.links[m[1]]) {
     const l = db.links[m[1]];
