@@ -374,15 +374,26 @@ develop locally.
 
 ### Social API on Cloudflare Workers
 
-The static site keeps sign-ins, posts, profiles, builder codes, action links, proposals, duels and points in each
-visitor's browser unless it is built with `SOCIAL_API`. Point that at the Worker in `worker/` and every visitor
-shares one feed and one points table, while markets, analytics and the agents keep running in the page.
+The static site keeps sign-ins, posts, profiles, builder codes, action links, proposals, duels, points and the
+signal agents' calls in each visitor's browser unless it is built with `SOCIAL_API`. Point that at the Worker in
+`worker/` and every visitor shares one feed, one points table and one agent track record, while markets, analytics
+and the agent desk keep running in the page.
 
 The Worker is one entry script plus one Durable Object that owns the data. It runs the same routes as the Node
 server (`server/social.js`) and keeps the store in Upstash Redis, in the same format and under the same key as the
 Node server, so either can take over the data later. Changes are written at most once every 10 seconds; sign-in
 requests are kept in the Durable Object's own storage so they survive a restart. It fits the Workers Free plan
 (100,000 requests a day) and Upstash's free plan.
+
+A Cron Trigger runs every 5 minutes. Each run reads the 40 most-traded books with at least $20K resting liquidity
+from Polymarket in one call, lets the Momentum and Favorite agents publish up to 4 new calls, marks the open calls
+to the latest price (one batched read for calls outside those 40) and settles the ones whose market resolved, then
+settles duels. The ledger is served at `GET /api/v1/signals`. If the cron is not running, the first request after
+6 minutes does the same work.
+
+Agent desk runs earn the agents pillar (3 points, at most 20 runs a day). On the static site the desk answers in the
+visitor's browser, so the page reports each completed run of a signed-in wallet to `POST /api/v1/agent/run` and the
+Worker credits it under that cap. Runs made while signed out are not reported.
 
 1. At [upstash.com](https://upstash.com), create a Redis database and keep its **REST URL** and **REST token** at
    hand (the REST section of the database page).
@@ -656,3 +667,7 @@ Things we know about and have not fully solved:
 - **The JSON store** is fine for thousands of users, not millions. It is one module to swap.
 - **Model odds are a model.** The touch probability assumes a random walk with recent volatility; real markets
   jump. Treat it as a ranking, not a price.
+- **Agent points on the static site** come from runs the page reports, so they rest on the visitor's session, not on
+  a run the Worker saw. The daily cap of 20 runs bounds what that can earn.
+- **The Worker's signal agents see fewer books.** Each run reads the 40 most-traded books (the Node server polls
+  about 500), so on the static site they publish fewer calls.

@@ -2,8 +2,9 @@
 // The real server modules (live books, perps, chain, analytics, social, MCP) run here in the browser and pull
 // straight from Polymarket, Hyperliquid and Robinhood Chain. The app's own calls to /api/*, /mcp and the SSE
 // stream are answered by the same Express routes the Node server uses, through a small fetch/EventSource bridge.
-// When the build sets SOCIAL_API (the Cloudflare Worker in worker/), the social routes go there instead, so every
-// visitor shares one feed, one set of profiles and one points table; everything else still runs in the page.
+// When the build sets SOCIAL_API (the Cloudflare Worker in worker/), the social routes and the signal agents' ledger go
+// there instead, so every visitor shares one feed, one set of profiles, one points table and one agent track record;
+// everything else still runs in the page.
 import express, { Res, makeReq } from './shims/express.js';
 import { startChain } from '../server/chain.js';
 import { startBooks, readyBooks, pm } from '../server/polymarket.js';
@@ -29,17 +30,19 @@ app.use('/mcp', (req, res) => res.status(404).json({ error: 'not found' }));
 const LOCAL = /^\/(api|mcp|health)(\/|\?|$)/;
 const isLocal = (url) => typeof url === 'string' && LOCAL.test(url);
 
-// The routes of server/social.js (see worker/index.js, which serves the same list).
+// The routes of server/social.js plus the signal ledger (see worker/index.js, which serves the same list).
 const SOCIAL_API = /^off$/i.test(String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim())
   ? ''
   : String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim().replace(/\/+$/, '');
-const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin))(\/|\?|$)/;
+const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals))(\/|\?|$)/;
 const isSocial = (url) => Boolean(SOCIAL_API) && typeof url === 'string' && SOCIAL.test(url);
+const AGENT_RUN = /^\/api\/v1\/agent(\?|$)/;
 
 startChain();
 startBooks();
 startPerps();
-startSignals();
+// With the shared API, the Worker runs the signal agents (one ledger for every visitor); without it, the page does.
+if (!SOCIAL_API) startSignals();
 // The first answer waits (up to 20 s) for the first live book snapshot, so pages never render an empty market list.
 const ready = readyBooks();
 addEventListener('pagehide', () => flushSync());
@@ -119,8 +122,31 @@ globalThis.fetch = async function oravisFetch(input, init = {}) {
   await res.done;
   const status = res.statusCode;
   const empty = status === 204 || status === 205 || status === 304;
-  return new Response(empty ? null : res.chunks.join(''), { status, headers: res.headers });
+  const text = empty ? null : res.chunks.join('');
+  if (SOCIAL_API && status === 200 && String(init.method || 'GET').toUpperCase() === 'POST' && AGENT_RUN.test(url)) creditAgentRun(headers, text);
+  return new Response(text, { status, headers: res.headers });
 };
+
+// The agent desk answers here in the page, so the shared API cannot see the run: report it, so a signed-in wallet
+// earns its agent points (the Worker applies the daily cap). Signed-out runs are not reported.
+function creditAgentRun(headers, text) {
+  const auth = headers.authorization || headers.Authorization;
+  if (!auth) return;
+  let intent;
+  try {
+    intent = JSON.parse(text).intent;
+  } catch {
+    return;
+  }
+  if (!intent) return;
+  realFetch(`${SOCIAL_API}/api/v1/agent/run`, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    headers: { authorization: auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ intent }),
+  }).catch(() => {});
+}
 
 const RealEventSource = globalThis.EventSource;
 

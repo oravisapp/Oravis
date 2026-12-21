@@ -1,14 +1,14 @@
 // Oravis social API on Cloudflare Workers.
 // The static site (GitHub Pages) runs markets, analytics and MCP in the visitor's browser. The shared part (wallet
-// sign-in, posts, follows, profiles, builder codes, action links, proposals, duels, points and referrals) is served
-// here, so every visitor sees the same feed and standings. This entry Worker answers CORS and hands each social
+// sign-in, posts, follows, profiles, builder codes, action links, proposals, duels, points, referrals and the signal
+// agents' call ledger) is served here, so every visitor sees the same feed, standings and agent track record. This entry Worker answers CORS and hands each social
 // request to one Durable Object (worker/hub.js), which runs the same routes as the Node server.
 import './env.js';
 
 export { SocialHub } from './hub.js';
 
-// The routes of server/social.js, as mounted under /api by the Node server.
-const ROUTES = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin))(\/|$)/;
+// The routes of server/social.js, as mounted under /api by the Node server, plus the signal ledger (worker/hub.js).
+const ROUTES = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals|agent\/run))(\/|$)/;
 const DEFAULT_ORIGINS = 'https://useoravis.app,https://www.useoravis.app';
 const MAX_BODY = 64 * 1024;
 
@@ -59,7 +59,7 @@ export default {
       });
     }
     if (url.pathname === '/' || url.pathname === '') {
-      return reply({ name: 'Oravis social API', site: env.PUBLIC_URL || 'https://useoravis.app', health: '/health', routes: ['/api/auth/*', '/api/v1/feed', '/api/v1/posts', '/api/v1/points', '/api/v1/duels', '...'] }, 200, cors);
+      return reply({ name: 'Oravis social API', site: env.PUBLIC_URL || 'https://useoravis.app', health: '/health', routes: ['/api/auth/*', '/api/v1/feed', '/api/v1/posts', '/api/v1/points', '/api/v1/duels', '/api/v1/signals', '...'] }, 200, cors);
     }
     if (url.pathname !== '/health' && !ROUTES.test(url.pathname)) return reply({ error: 'not found' }, 404, cors);
     if (!['GET', 'POST', 'DELETE'].includes(request.method)) return reply({ error: 'method not allowed' }, 405, cors);
@@ -81,5 +81,11 @@ export default {
     for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
     out.headers.set('cache-control', 'no-store');
     return out;
+  },
+
+  // Cron Trigger (wrangler.toml, every 5 minutes): the signal agents, duel settlement and cleanup run in the hub.
+  async scheduled(controller, env, ctx) {
+    const hub = env.SOCIAL.get(env.SOCIAL.idFromName('main'));
+    ctx.waitUntil(hub.tick('cron').then((r) => console.log('tick', JSON.stringify(r))).catch((e) => console.error('[oravis] tick failed', e)));
   },
 };

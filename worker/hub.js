@@ -9,11 +9,16 @@
 // request low and a busy month well inside the free Upstash command quota.
 // Sign-in requests (nonces) are also kept in the object's own storage, because Cloudflare can restart an idle object
 // while a visitor is still signing in their wallet.
+// Background work: a Cron Trigger calls tick() every 5 minutes (wrangler.toml). It reads the top books upstream, lets
+// the signal agents publish and mark their calls in the shared ledger, settles duels and drops stale nonces. If the
+// cron is not running, the first request after TICK_LATE does the same.
 import { DurableObject } from 'cloudflare:workers';
 import { Buffer } from 'node:buffer';
 import zlib from 'node:zlib';
 import express, { Res, makeReq } from '../standalone/shims/express.js';
 import { social, settleDuels } from '../server/social.js';
+import { generateSignals, markSignals, listSignals } from '../server/signals.js';
+import { getTopMarkets, buildBoards } from '../server/polymarket.js';
 import { db, lc } from '../server/store.js';
 import { pendingNonce, restoreNonce } from '../server/auth.js';
 import { onWrite } from './persist.js';
@@ -22,8 +27,8 @@ const WRITE_QUIET = 2_000; // wait this long after a change before writing, so b
 const WRITE_EVERY = 10_000; // and never write more often than this
 const RETRY_AFTER = 15_000; // after a failed write
 const LOAD_RETRY = 5_000; // after a failed read, the next request tries again once this much time has passed
-const SETTLE_EVERY = 5 * 60_000;
-const SETTLE_READS = 20; // upstream market reads per settlement run (a request may make 50 subrequests)
+const TICK_LATE = 6 * 60_000; // the cron runs every 5 minutes; past this, a request runs the tick itself
+const SETTLE_READS = 20; // upstream market reads per duel settlement run (an invocation may make 50 subrequests)
 const MAX_VALUE = 9 * 1024 * 1024; // Upstash rejects requests over 10 MB
 const MAX_BODY = 64 * 1024;
 
@@ -34,6 +39,7 @@ const decode = (v) => JSON.parse(String(v).startsWith('gz:') ? zlib.gunzipSync(B
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
 const app = express();
+app.get('/api/v1/signals', (req, res) => res.json(listSignals(req.query)));
 app.use('/api', social);
 app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
 
@@ -60,7 +66,8 @@ export class SocialHub extends DurableObject {
     this.pending = null;
     this.alarmSet = false;
     this.lastSent = 0;
-    this.lastSettle = Date.now();
+    this.lastTick = 0;
+    this.ticking = false;
     onWrite((doc) => this.queue(doc));
     if (this.state === 'loading') ctx.blockConcurrencyWhile(() => this.load());
   }
@@ -153,12 +160,36 @@ export class SocialHub extends DurableObject {
     this.schedule(WRITE_QUIET);
   }
 
-  settle() {
-    if (Date.now() - this.lastSettle < SETTLE_EVERY) return;
-    this.lastSettle = Date.now();
-    this.dropOldNonces().catch((e) => console.log('nonce cleanup failed:', e.message));
-    if (!db.duels.some((d) => d.status === 'open' || d.status === 'live')) return;
-    settleDuels({ max: SETTLE_READS }).catch((e) => console.log('duel settlement failed:', e.message));
+  /** Runs the signal agents, duel settlement and nonce cleanup once. Called by the cron (index.js) and by requests. */
+  async tick(reason = 'cron') {
+    if (this.state === 'off' && Date.now() - this.lastTry > LOAD_RETRY) await this.ctx.blockConcurrencyWhile(() => this.load());
+    if (this.state !== 'upstash') return { ok: false, store: this.state };
+    if (this.ticking) return { ok: true, skipped: 'already running' };
+    this.ticking = true;
+    this.lastTick = Date.now();
+    const out = { ok: true, reason };
+    try {
+      try {
+        const markets = await getTopMarkets();
+        out.books = markets.length;
+        out.published = generateSignals(buildBoards(markets));
+        out.marked = await markSignals({ lookup: new Map(markets.map((m) => [m.id, m])) });
+        out.open = db.signals.filter((s) => s.status === 'open').length;
+      } catch (e) {
+        out.signals = e.message;
+        console.log('signal run failed:', e.message);
+      }
+      if (db.duels.some((d) => d.status === 'open' || d.status === 'live')) {
+        await settleDuels({ max: SETTLE_READS }).catch((e) => {
+          out.duels = e.message;
+          console.log('duel settlement failed:', e.message);
+        });
+      }
+      await this.dropOldNonces().catch((e) => console.log('nonce cleanup failed:', e.message));
+    } finally {
+      this.ticking = false;
+    }
+    return out;
   }
 
   async dropOldNonces() {
@@ -215,7 +246,7 @@ export class SocialHub extends DurableObject {
     dispatch(req, res);
     await res.done;
     if (auth) await this.afterAuth(url.pathname, body, res.statusCode).catch((e) => console.log('nonce storage failed:', e.message));
-    this.settle();
+    if (Date.now() - this.lastTick > TICK_LATE) this.tick('request').catch((e) => console.log('tick failed:', e.message));
     const status = res.statusCode;
     const empty = status === 204 || status === 205 || status === 304;
     return new Response(empty ? null : res.chunks.join(''), { status, headers: res.headers });

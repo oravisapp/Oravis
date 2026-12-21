@@ -30,5 +30,9 @@ class_name = "SocialHub"
 tag = "v1"
 new_sqlite_classes = ["SocialHub"]
 
+# Every 5 minutes: the signal agents publish and mark their calls, duels settle (worker/hub.js, tick()).
+[triggers]
+crons = ["*/5 * * * *"]
+
 [observability]
 enabled = true

@@ -446,6 +446,18 @@ social.post('/v1/referral/bind', wrap(async (req, res) => {
   const owner = bindReferral(s.address, req.body?.code);
   res.json({ ok: true, referrer: publicUser(owner) });
 }));
+// On the static site the agent desk runs in the visitor's browser, so the Worker never sees the run itself. The page
+// reports each completed run here and the signed-in wallet is credited under the same rule as on the Node server
+// (3 points, at most 20 runs a day). The Node server credits runs in POST /api/v1/agent, so this route is Worker-only.
+social.post('/v1/agent/run', wrap(async (req, res) => {
+  if (!config.worker) throw fail('not found', 404);
+  const s = requireSession(req, res);
+  if (!s) return;
+  const intent = String(req.body?.intent || '');
+  if (!/^[a-z0-9_-]{2,40}$/i.test(intent)) throw fail('invalid intent');
+  const pts = award(s.address, 'agent_run', { intent });
+  res.json({ awarded: pts });
+}));
 social.post('/v1/checkin', wrap(async (req, res) => {
   const s = requireSession(req, res);
   if (!s) return;

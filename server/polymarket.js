@@ -70,7 +70,7 @@ function abbrFromSlug(slug, outcomes) {
   });
 }
 
-function normalize(m) {
+export function normalize(m) {
   const ev = (m.events && m.events[0]) || {};
   const outcomes = parseArr(m.outcomes).map(String);
   const prices = parseArr(m.outcomePrices).map((p) => num(p));
@@ -128,7 +128,7 @@ function normalize(m) {
 
 const PROP_TYPES = new Set(['totals', 'spreads', 'child_moneyline', 'team_totals', 'player_props', 'first_half', 'both_teams_to_score']);
 
-function buildBoards(markets) {
+export function buildBoards(markets) {
   const byEvent = new Map();
   for (const m of markets) {
     if (!m.eventId) continue;
@@ -311,6 +311,34 @@ export const getMarketRemote = cached(15000, async (id) => {
   const m = await fetchJSON(`${G}/markets/${encodeURIComponent(id)}`, { timeout: 15000 });
   return normalize(m);
 });
+
+/**
+ * Reads many markets in one or two upstream calls: open markets first, then closed ones for the ids still missing
+ * (the Gamma list endpoint leaves closed markets out unless asked). Returns a Map of id -> normalized market.
+ */
+export async function getMarketsRemote(ids) {
+  const out = new Map();
+  const want = [...new Set(ids.map(String))].filter(Boolean);
+  for (const closed of [false, true]) {
+    const rest = want.filter((x) => !out.has(x));
+    for (let i = 0; i < rest.length; i += 50) {
+      const chunk = rest.slice(i, i + 50);
+      const q = chunk.map((x) => `id=${encodeURIComponent(x)}`).join('&');
+      const list = await fetchJSON(`${G}/markets?${q}&limit=${chunk.length}${closed ? '&closed=true' : ''}`, { timeout: 15000 });
+      for (const r of Array.isArray(list) ? list : []) {
+        const m = normalize(r);
+        out.set(m.id, m);
+      }
+    }
+  }
+  return out;
+}
+
+/** The most-traded open markets with at least `minLiquidity` resting, in one upstream call (used by the Worker). */
+export async function getTopMarkets({ limit = 40, minLiquidity = 20000 } = {}) {
+  const raw = await fetchJSON(`${G}/markets?active=true&closed=false&archived=false&order=volume24hr&ascending=false&limit=${limit}&liquidity_num_min=${minLiquidity}`, { timeout: 20000 });
+  return (Array.isArray(raw) ? raw : []).filter((r) => !r.closed && !r.archived).map(normalize).filter((m) => m.tokens.length);
+}
 
 export async function findMarket(id) {
   return pm.markets.get(String(id)) || getMarketRemote(String(id));

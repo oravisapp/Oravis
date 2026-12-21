@@ -1,6 +1,8 @@
 // Agent signal ledger: rule-based calls generated from live books, marked to market and settled on resolution.
+// The Node server and the single-file build run it on their own polled books (startSignals). The Cloudflare Worker
+// polls nothing, so it reads the top books upstream every 5 minutes and passes them in (see worker/hub.js).
 import { db, save, id } from './store.js';
-import { pm, getMarketRemote } from './polymarket.js';
+import { pm, getMarketsRemote } from './polymarket.js';
 import { logger, usd } from './util.js';
 
 const log = logger('signals');
@@ -32,11 +34,12 @@ function thesis(b, m, side, kind) {
   };
 }
 
-export function generateSignals() {
+/** Publishes up to 4 new calls from `boards` (default: the polled books). Returns how many were published. */
+export function generateSignals(boards = pm.boards) {
   const open = db.signals.filter((s) => s.status === 'open');
   if (open.length >= MAX_OPEN) return 0;
   const taken = new Set(open.map((s) => s.marketId));
-  const pool = pm.boards.filter((b) => !b.ended && (b.type === 'match' || b.type === 'binary') && b.liquidity >= 20000 && b.vol24 >= 40000);
+  const pool = boards.filter((b) => !b.ended && (b.type === 'match' || b.type === 'binary') && b.liquidity >= 20000 && b.vol24 >= 40000);
   const picks = [];
   for (const b of pool) {
     const m = b.markets[0];
@@ -66,21 +69,31 @@ export function generateSignals() {
   return picks.length;
 }
 
-export async function markSignals() {
-  let changed = false;
-  for (const s of db.signals.filter((x) => x.status === 'open')) {
-    let m = pm.markets.get(s.marketId);
-    if (!m) {
-      try {
-        m = await getMarketRemote(s.marketId);
-      } catch {
-        continue;
-      }
+/**
+ * Marks open calls to the latest price and settles the ones whose market resolved. Prices come from `lookup`
+ * (default: the polled books); calls it does not cover are read upstream in one batch. Returns how many changed.
+ */
+export async function markSignals({ lookup = pm.markets } = {}) {
+  const open = db.signals.filter((x) => x.status === 'open');
+  if (!open.length) return 0;
+  const missing = open.filter((s) => !lookup.get(String(s.marketId))).map((s) => s.marketId);
+  let remote = new Map();
+  if (missing.length) {
+    try {
+      remote = await getMarketsRemote(missing);
+    } catch (e) {
+      log('mark read failed', e.message);
     }
+  }
+  let changed = 0;
+  for (const s of open) {
+    const m = lookup.get(String(s.marketId)) || remote.get(String(s.marketId));
+    if (!m) continue;
     const px = m.prices[s.side];
-    if (Number.isFinite(px)) {
+    let moved = false;
+    if (Number.isFinite(px) && Math.abs(px - s.mark) >= 0.0005) {
       s.mark = px;
-      changed = true;
+      moved = true;
     }
     const resolved = (px >= 0.995 || px <= 0.005) && (!m.acceptingOrders || (m.endDate && new Date(m.endDate) < new Date()));
     if (resolved) {
@@ -88,9 +101,12 @@ export async function markSignals() {
       s.won = px >= 0.995;
       s.mark = s.won ? 1 : 0;
       s.resolvedAt = Date.now();
+      moved = true;
     }
+    if (moved) changed++;
   }
   if (changed) save();
+  return changed;
 }
 
 /** Open calls marked to the latest cached book price (the stored mark refreshes every 5 minutes). */
@@ -116,6 +132,14 @@ export function signalStats() {
   const all = db.signals.map(liveSignal);
   const kinds = [...new Set(all.map((s) => s.kind).filter(Boolean))];
   return { ...statsOf(all), byKind: Object.fromEntries(kinds.map((k) => [k, statsOf(all.filter((s) => s.kind === k))])) };
+}
+
+/** The ledger as served at GET /api/v1/signals (?status=open|resolved|all, ?limit=1..200). */
+export function listSignals(query = {}) {
+  const status = query.status;
+  const limit = Math.min(200, Math.max(1, Number(query.limit) || 100));
+  const list = db.signals.filter((s) => !status || status === 'all' || s.status === status).slice(0, limit).map(liveSignal);
+  return { signals: list, stats: signalStats() };
 }
 
 export function startSignals() {

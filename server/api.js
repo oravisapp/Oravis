@@ -6,8 +6,7 @@ import { hl, whaleSummary, accountState, markOf, candles } from './hyperliquid.j
 import { scanArbitrage, buildParlay, summarizeParlay, legFor, hedgeRails, rangeCurve, makerQuotes, makerRoster, RANGE_ASSETS } from './analytics.js';
 import { chainState, walletInfo, blocksPerSecond } from './chain.js';
 import { ask, INTENTS, engineLabel } from './agent.js';
-import { db } from './store.js';
-import { signalStats, liveSignal } from './signals.js';
+import { signalStats, listSignals } from './signals.js';
 import { TOOLS } from './mcp.js';
 import { isAddress } from './util.js';
 import { sessionFrom } from './auth.js';
@@ -245,9 +244,4 @@ api.post('/agent', wrap(async (req, res) => {
   if (s) award(s.address, 'agent_run', { intent: out.intent });
   res.json(out);
 }));
-api.get('/signals', (req, res) => {
-  const status = req.query.status;
-  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
-  const list = db.signals.filter((s) => !status || status === 'all' || s.status === status).slice(0, limit).map(liveSignal);
-  res.json({ signals: list, stats: signalStats() });
-});
+api.get('/signals', (req, res) => res.json(listSignals(req.query)));
