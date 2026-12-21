@@ -24,6 +24,9 @@ export const config = {
     xHandle: env.X_HANDLE || '@oravisapp',
   },
 
+  // Privy app id for Connect Wallet (public, not a secret). PRIVY_APP_ID=off uses the built-in wallet picker.
+  privy: { appId: env.PRIVY_APP_ID === 'off' ? '' : env.PRIVY_APP_ID || 'cmxwwkjpq009r0hlcstb524ol' },
+
   chain: {
     name: 'Robinhood Chain',
     id: 4663,

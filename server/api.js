@@ -36,6 +36,7 @@ export function snapshot() {
 api.get('/status', (req, res) => {
   res.json({
     brand: config.brand,
+    privy: config.privy,
     chain: { ...config.chain, rpc: config.chain.publicRpc },
     engine: engineLabel(),
     ai: hasAI(),

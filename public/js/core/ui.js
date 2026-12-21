@@ -2,7 +2,7 @@
 import { h, esc, $, $$, copyText, avatar, avatarStyle, debounce } from './dom.js';
 import { icon } from './icons.js';
 import { state, sub, api, setGhost } from './store.js';
-import { openConnect, disconnect, signIn, walletLabel, ensureChain, CHAIN } from './wallet.js';
+import { openConnect, disconnect, signIn, walletLabel, ensureChain, CHAIN, prefetchPrivy } from './wallet.js';
 import { navigate } from './router.js';
 import { toast, toastErr, drawer } from './overlay.js';
 import { renderBlocks, boardPrice } from './blocks.js';
@@ -128,6 +128,13 @@ export function mountShell(root) {
     if (t.id === 'acctBtn') { e.stopPropagation(); toggleAcct(); }
   });
   for (const evt of ['wallet', 'user', 'session', 'ghost', 'status']) sub(evt, renderRight);
+  // Fetch the wallet login bundle as soon as a visitor points at any Connect button.
+  const warm = (e) => {
+    const b = e.target.closest?.('button, a');
+    if (b && /^\s*connect( wallet)?\b/i.test(b.textContent || '')) prefetchPrivy();
+  };
+  document.addEventListener('pointerover', warm, { passive: true });
+  document.addEventListener('focusin', warm);
 
   // Account dropdown
   function closeAcct() { $('#acctPop')?.classList.remove('open'); }

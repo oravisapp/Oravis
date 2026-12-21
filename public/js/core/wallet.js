@@ -1,5 +1,6 @@
-// Wallet connection: EIP-6963 discovery, Robinhood Chain switching, EIP-191 sign-in and per-action signatures.
-import { state, emit, api, setSession, refreshUser } from './store.js';
+// Wallet connection: Privy login (with a built-in EIP-6963 picker as fallback), Robinhood Chain switching,
+// EIP-191 sign-in and per-action signatures.
+import { state, emit, api, setSession, refreshUser, sub as onState } from './store.js';
 import { modal, toast, toastErr } from './overlay.js';
 import { h, esc, sleep } from './dom.js';
 import { icon } from './icons.js';
@@ -18,6 +19,87 @@ const KNOWN = [
 ];
 
 const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+/* ---------------------------------------------------------------- Privy
+ * Connect Wallet opens Privy (external wallets, or email with an embedded wallet) when the server
+ * publishes a Privy app id. The bundle in /js/vendor/privy is only fetched on demand. If it cannot
+ * load (offline, the single-file build, a blocked script) the built-in wallet picker below is used. */
+const PRIVY_URL = '/js/vendor/privy/privy.js';
+let privyCtl = null;
+let privyLoading = null;
+
+const privyAppId = () => (globalThis.ORAVIS_STANDALONE || location.protocol === 'file:' ? '' : state.status?.privy?.appId || '');
+
+export function loadPrivy() {
+  const appId = privyAppId();
+  if (!appId) return Promise.resolve(null);
+  if (!privyLoading) {
+    const url = PRIVY_URL;
+    privyLoading = import(url)
+      .then((m) => {
+        privyCtl = m.mountPrivy({
+          appId,
+          chain: CHAIN,
+          logo: new URL('/img/logo-256.png', location.origin).href,
+          brand: state.status?.brand?.name || 'Oravis',
+        });
+        privyCtl.onChange(onPrivyChange);
+        return privyCtl;
+      })
+      .catch((e) => {
+        console.warn('Privy did not load, using the built-in wallet picker:', e?.message || e);
+        privyLoading = null;
+        return null;
+      });
+  }
+  return privyLoading;
+}
+
+/** Warm the Privy bundle when the visitor is about to connect (hover or focus on the button). */
+export function prefetchPrivy() {
+  if (privyAppId()) loadPrivy();
+}
+
+function adoptPrivy(w) {
+  providers.set('privy', { info: { rdns: 'privy', name: w.name, icon: null }, provider: w.provider });
+  state.wallet.provider = null; // force bind() to attach listeners to the new provider
+  bind(w.provider, 'privy', w.name);
+  state.wallet.address = w.address;
+  w.provider.request({ method: 'eth_chainId' }).then((c) => { state.wallet.chainId = parseInt(c, 16); emit('wallet', state.wallet); }, () => {});
+  if (state.session && state.session.address !== w.address) setSession(null);
+  emit('wallet', state.wallet);
+}
+
+function onPrivyChange(addr) {
+  if (localStorage.getItem(LAST) !== 'privy') return;
+  if (!addr) {
+    // Privy session ended (logout in another tab, expiry): drop the local wallet and session too.
+    setSession(null);
+    state.user = null;
+    state.wallet = { address: null, chainId: null, provider: null, name: null };
+    emit('wallet', state.wallet);
+    emit('user', null);
+    return;
+  }
+  if (addr !== state.wallet.address) privyCtl?.restore().then((w) => w && adoptPrivy(w));
+}
+
+/** true = connected, null = the visitor closed Privy, false = Privy is not available. */
+async function connectWithPrivy() {
+  const slow = setTimeout(() => toast('Opening wallet login…', 'info', 2500), 450);
+  const ctl = await loadPrivy();
+  clearTimeout(slow);
+  if (!ctl) return false;
+  const w = await ctl.connect();
+  if (!w) return null;
+  adoptPrivy(w);
+  return true;
+}
+
+function afterConnect() {
+  ensureChain().catch(() => toast('Add Robinhood Chain (ID 4663) in your wallet to transact on-chain', 'info', 6000));
+  if (!state.session) signIn().catch((e) => { if (e) e.shown = true; toast(`${e.message}. You can sign in later from the wallet menu.`, 'info', 6000); });
+}
 
 window.addEventListener('eip6963:announceProvider', (e) => {
   const { info, provider } = e.detail || {};
@@ -132,7 +214,11 @@ export async function signAction(action, lines = []) {
 
 export async function disconnect() {
   try { if (state.session) await api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
-  try { await state.wallet.provider?.request?.({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch { /* not supported everywhere */ }
+  if (localStorage.getItem(LAST) === 'privy') {
+    try { await privyCtl?.logout(); } catch { /* already logged out */ }
+  } else {
+    try { await state.wallet.provider?.request?.({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch { /* not supported everywhere */ }
+  }
   setSession(null);
   state.user = null;
   state.wallet = { address: null, chainId: null, provider: null, name: null };
@@ -159,8 +245,19 @@ export async function requireAuth() {
   }
 }
 
-/** Connect modal: lists discovered wallets, install links and mobile deep links. Resolves true once connected. */
-export function openConnect() {
+/** Connect Wallet. Uses Privy when configured, otherwise the built-in picker. Resolves true once connected. */
+export async function openConnect() {
+  if (privyAppId()) {
+    let res;
+    try { res = await connectWithPrivy(); } catch (e) { toastErr(e); return false; }
+    if (res === true) { afterConnect(); return true; }
+    if (res === null) return false;
+  }
+  return openPicker();
+}
+
+/** Built-in picker: lists discovered wallets, install links and mobile deep links. */
+function openPicker() {
   discover();
   return new Promise((resolve) => {
     let settled = false;
@@ -177,8 +274,7 @@ export function openConnect() {
           await useProvider(info.rdns);
           done(true);
           m.close();
-          ensureChain().catch(() => toast('Add Robinhood Chain (ID 4663) in your wallet to transact on-chain', 'info', 6000));
-          if (!state.session) signIn().catch((e) => { if (e) e.shown = true; toast(`${e.message}. You can sign in later from the wallet menu.`, 'info', 6000); });
+          afterConnect();
         } catch (e) {
           b.classList.remove('loading');
           toastErr(e);
@@ -203,10 +299,19 @@ export function openConnect() {
 
 /** Silently restore a previously connected wallet (no popup). */
 export async function initWallet() {
+  const last = localStorage.getItem(LAST);
+  if (last === 'privy') {
+    if (!state.status) await new Promise((r) => { const off = onState('status', () => { off?.(); r(); }); setTimeout(r, 6000); });
+    const ctl = await loadPrivy();
+    const w = ctl ? await ctl.restore().catch(() => null) : null;
+    if (w) adoptPrivy(w);
+    else if (ctl && state.session) { setSession(null); state.user = null; emit('user', null); }
+    if (state.session) refreshUser();
+    return;
+  }
   discover();
   await sleep(350);
   discover();
-  const last = localStorage.getItem(LAST);
   const entry = (last && providers.get(last)) || (state.session && [...providers.values()][0]);
   if (!entry) {
     if (state.session) refreshUser();
