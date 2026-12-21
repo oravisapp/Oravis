@@ -386,8 +386,8 @@ plan needs no card, but it has two limits that the repository works around:
 - **It sleeps after 15 minutes without traffic**, and waking takes about a minute. `.github/workflows/keepalive.yml`
   pings `/health` every 10 minutes so the pollers keep running. One service running all month uses about 744 of
   the 750 free instance hours a Render workspace gets. GitHub can delay scheduled runs, and it pauses them in a
-  repository with no commits for 60 days; re-enable the workflow under Actions if that happens. Set the repository
-  variable `KEEPALIVE_URL` to ping another address.
+  repository with no commits for 60 days; re-enable the workflow under Actions if that happens. The workflow
+  stays off until the repository variable `KEEPALIVE_URL` is set to the service's address.
 
 Steps:
 
