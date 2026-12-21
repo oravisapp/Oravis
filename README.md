@@ -301,7 +301,9 @@ Copy `.env.example` to `.env`; the server reads it on start. Everything is optio
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
-| `DATA_DIR` | `./data` | Where `db.json` lives. Put it on a persistent disk in production. |
+| `DATA_DIR` | `./data` | Where `db.json` lives. Put it on a persistent disk in production, or use Upstash. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | empty | Keep the store in Upstash Redis instead of `DATA_DIR`, for hosts without a disk |
+| `STORE_KEY` | `oravis:db` | Redis key the store is saved under |
 | `PUBLIC_URL` | request host | Absolute base URL used in share cards and the sign-in message |
 | `PRIVY_APP_ID` | the Oravis app | Privy app for Connect Wallet. `off` uses the built-in picker. |
 | `TOKEN_CA` | empty | $ORVS contract address. Empty shows "CA: Coming soon". |
@@ -311,8 +313,8 @@ Copy `.env.example` to `.env`; the server reads it on start. Everything is optio
 | `RH_RPC` | public RPC | A private Robinhood Chain RPC, if you have one |
 | `RH_EXPLORER` | Blockscout | Explorer used for links |
 
-The Privy app id is public by design (it ships to every browser). The Anthropic key is not: keep it in the host's
-secret settings, never in the repository.
+The Privy app id is public by design (it ships to every browser). The Anthropic key and the Upstash token are not:
+keep them in the host's secret settings, never in the repository.
 
 ## Hosting
 
@@ -329,7 +331,7 @@ DNS change, not a code change.
 | Public REST API and MCP endpoint | No | Yes |
 | Claude answers in Ask Oravis | No | Yes, with an API key |
 | URLs | `useoravis.app/#/markets` | `useoravis.app/markets` |
-| Cost | Free | Starter instance and a 1 GB disk |
+| Cost | Free | Free plan, with the data in Upstash Redis (also free) |
 
 ### GitHub Pages (what useoravis.app runs now)
 
@@ -372,16 +374,31 @@ develop locally.
 
 ### Render (the full server)
 
-`render.yaml` describes the whole service, so a deploy is mostly clicking through.
+`render.yaml` describes the whole service on Render's free plan, so a deploy is mostly clicking through. The free
+plan needs no card, but it has two limits that the repository works around:
 
-1. In Render, choose **New > Blueprint** and pick this repository. Render reads `render.yaml` and creates a
-   Node web service called `oravis` on the Starter instance with a 1 GB disk mounted at `/var/data`. The disk is
-   why it is not on the free instance: free services cannot keep files between deploys, and the social data
-   would vanish.
-2. When asked for the secret values, fill in `ANTHROPIC_API_KEY` if you want Claude narration, and leave
-   `TOKEN_CA` empty until the token exists.
-3. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render
-   gives it), and `/health` should answer with `"ok": true` and the number of books loaded.
+- **No persistent disk.** Files written on a free instance vanish on every deploy, restart or spin-down. The store
+  goes to [Upstash Redis](https://upstash.com) instead, which also has a free plan without a card. It is saved as
+  one gzipped key, at most once every 20 seconds and once more on shutdown, so a month of use stays well inside
+  Upstash's free quota of 500K commands. If Upstash cannot be read at start-up, the server keeps running but saves
+  nothing, so a bad connection can never overwrite the stored data. `/health` reports which store is in use
+  (`"store": "upstash"`, `"file"` or `"off"`).
+- **It sleeps after 15 minutes without traffic**, and waking takes about a minute. `.github/workflows/keepalive.yml`
+  pings `/health` every 10 minutes so the pollers keep running. One service running all month uses about 744 of
+  the 750 free instance hours a Render workspace gets. GitHub can delay scheduled runs, and it pauses them in a
+  repository with no commits for 60 days; re-enable the workflow under Actions if that happens. Set the repository
+  variable `KEEPALIVE_URL` to ping another address.
+
+Steps:
+
+1. At [upstash.com](https://upstash.com), sign in and create a Redis database (any region close to your Render
+   region). Under **REST API**, copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+2. In Render, choose **New > Blueprint** and pick this repository. Render reads `render.yaml` and creates a Node
+   web service called `oravis` on the free plan.
+3. When asked for the secret values, paste the two Upstash values. Fill in `ANTHROPIC_API_KEY` if you want Claude
+   narration, and leave `TOKEN_CA` empty until the token exists.
+4. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render gives
+   it), and `/health` should answer with `"ok": true`, the number of books loaded and `"store": "upstash"`.
 
 `render.yaml` already lists `useoravis.app` as a custom domain, and Render adds `www.useoravis.app` and redirects
 it to the root. To move the domain from GitHub Pages to Render, replace the records above with:
@@ -391,13 +408,17 @@ it to the root. To move the domain from GitHub Pages to Render, replace the reco
 | `A` | `@` | `216.24.57.1` |
 | `CNAME` | `www` | `oravis.onrender.com` (your service's onrender.com host) |
 
-Then press **Verify** under Settings > Custom Domains in Render, and remove the custom domain under Settings > Pages
-on GitHub (or turn Pages off) so the two hosts do not both claim it. Render issues the certificate itself,
-usually within minutes of DNS resolving. If the domain has `CAA` records, allow `letsencrypt.org` and `pki.goog`.
+Remove any `AAAA` records too, since Render only serves IPv4. Then press **Verify** under Settings > Custom Domains
+in Render, and remove the custom domain under Settings > Pages on GitHub (or turn Pages off) so the two hosts do
+not both claim it. Render issues the certificate itself, usually within minutes of DNS resolving. If the domain has
+`CAA` records, allow `letsencrypt.org` and `pki.goog`.
 
 If your DNS provider supports `ALIAS`, `ANAME` or CNAME flattening, you can point `@` at the onrender.com host
 instead of the IP. On Cloudflare, use a CNAME for the root and keep the proxy on "DNS only" until Render has issued
 the certificate.
+
+A paid Render instance with a disk works too: add a `disk` to `render.yaml`, set `DATA_DIR` to its mount path and
+leave the Upstash values empty.
 
 ### Anywhere else that runs Node
 
@@ -547,7 +568,7 @@ server/              the Node process
   points.js          Season 1 rules and tiers
   mcp.js             MCP server and tool definitions
   store.js           in-memory store
-  persist.js         atomic writes of the store to DATA_DIR
+  persist.js         saves the store to DATA_DIR, or to Upstash Redis when configured
 public/              the browser app, plain ES modules
   js/core/           router, live store, wallet, shell, charts, dot background
   js/pages/          one module per page
@@ -556,7 +577,7 @@ public/              the browser app, plain ES modules
 privy/               source of the Privy login island
 standalone/          the single-file build (in-page engine, browser shims) and the GitHub Pages build
 docs/images/         the pictures in this file
-.github/workflows/   pages.yml publishes the static site to GitHub Pages
+.github/workflows/   pages.yml publishes the static site to GitHub Pages; keepalive.yml keeps Render awake
 ```
 
 ### Rebuilding the Privy bundle

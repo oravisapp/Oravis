@@ -1,8 +1,11 @@
+# Render Blueprint. Free plan: no card needed, no persistent disk, sleeps after 15 minutes without traffic.
+# - Data lives in Upstash Redis (free): paste the REST URL and token when Render asks for them.
+# - .github/workflows/keepalive.yml pings /health every 10 minutes so the service stays awake.
 services:
   - type: web
     name: oravis
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --omit=dev
     startCommand: node server/index.js
     healthCheckPath: /health
@@ -11,10 +14,12 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATA_DIR
-        value: /var/data
       - key: PUBLIC_URL
         value: https://useoravis.app
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       - key: TOKEN_CA
         sync: false
       - key: X_URL
@@ -23,7 +28,3 @@ services:
         value: "@oravisapp"
       - key: ANTHROPIC_API_KEY
         sync: false
-    disk:
-      name: oravis-data
-      mountPath: /var/data
-      sizeGB: 1

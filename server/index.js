@@ -13,6 +13,7 @@ import { api } from './api.js';
 import { social } from './social.js';
 import { mountMcp } from './mcp.js';
 import { db, flushSync } from './store.js';
+import { persistMode } from './persist.js';
 import { logger } from './util.js';
 
 const log = logger('server');
@@ -48,7 +49,7 @@ app.use('/mcp', (req, res, next) => {
   next();
 });
 
-app.get('/health', (req, res) => res.json({ ok: true, books: pm.boards.length, at: Date.now() }));
+app.get('/health', (req, res) => res.json({ ok: true, books: pm.boards.length, store: persistMode(), at: Date.now() }));
 app.use('/api/v1', api);
 app.use('/api', social);
 mountMcp(app);
@@ -102,9 +103,13 @@ startSignals();
 
 const server = app.listen(config.port, () => log(`${config.brand.name} live on http://localhost:${config.port}`));
 
-const shutdown = () => {
+let stopping = false;
+const shutdown = async () => {
+  if (stopping) return;
+  stopping = true;
   log('shutting down');
-  flushSync();
+  setTimeout(() => process.exit(0), 10_000).unref();
+  await flushSync();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
 };

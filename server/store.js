@@ -54,11 +54,12 @@ function flush() {
     writing = false;
   }
 }
+/** Writes now. Synchronous for the file backend; returns a promise when the store lives in Upstash. */
 export function flushSync() {
   if (timer) clearTimeout(timer);
   timer = null;
   try {
-    writeStoreSync(JSON.stringify(db));
+    return Promise.resolve(writeStoreSync(JSON.stringify(db))).catch((e) => log('final write failed', e.message));
   } catch (e) {
     log('final write failed', e.message);
   }

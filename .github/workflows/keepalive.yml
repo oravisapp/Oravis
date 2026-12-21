@@ -1,0 +1,29 @@
+# Render's free plan puts a web service to sleep after 15 minutes without traffic, and waking it takes about a
+# minute. This pings /health every 10 minutes so the live pollers keep running. GitHub can delay scheduled runs,
+# so an occasional gap is possible. A failed ping only leaves a warning; it never fails the run.
+name: Keep Render awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /health
+        env:
+          URL: ${{ vars.KEEPALIVE_URL || 'https://useoravis.app' }}
+        run: |
+          for attempt in 1 2 3; do
+            if body=$(curl -fsS --max-time 90 "$URL/health"); then
+              echo "$body"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::$URL/health did not answer"

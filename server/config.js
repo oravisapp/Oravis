@@ -13,6 +13,13 @@ export const config = {
   dataDir: env.DATA_DIR || (isNode ? new URL('../data/', import.meta.url).pathname : ''),
   publicUrl: env.PUBLIC_URL || '',
 
+  // Optional Upstash Redis store, for hosts without a persistent disk (Render's free plan). Leave unset to use DATA_DIR.
+  redis: {
+    url: (env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, ''),
+    token: (env.UPSTASH_REDIS_REST_TOKEN || '').trim(),
+    key: env.STORE_KEY || 'oravis:db',
+  },
+
   brand: {
     name: env.BRAND_NAME || 'Oravis',
     ticker: env.BRAND_TICKER || 'ORVS',
