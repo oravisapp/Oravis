@@ -74,7 +74,7 @@ export default {
       const hub = env.SOCIAL.get(env.SOCIAL.idFromName('main'));
       res = await hub.fetch(new Request(request, { headers }));
     } catch (e) {
-      console.error('[oravis-api] hub error', e);
+      console.error('[oravis] hub error', e);
       return reply({ error: 'The social API is restarting. Try again in a moment.' }, 503, cors);
     }
     const out = new Response(res.body, res);

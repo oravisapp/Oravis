@@ -41,7 +41,7 @@ function dispatch(req, res) {
   app.handle(req, res, (err) => {
     if (res.finished) return;
     if (err) {
-      console.error('[oravis-api]', err);
+      console.error('[oravis]', err);
       res.status(err.status || 500).json({ error: 'internal error' });
     } else {
       res.status(404).json({ error: 'not found' });

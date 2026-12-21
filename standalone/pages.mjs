@@ -8,7 +8,7 @@
 //
 // Settings, all optional: PAGES_DOMAIN (default useoravis.app), PRIVY_APP_ID (default the Oravis app,
 // "off" to use the built-in wallet picker), API_ORIGIN (default http://localhost:3000), SOCIAL_API (URL of
-// the social API Worker, e.g. https://oravis-api.<account>.workers.dev; without it, sign-ins, posts and points
+// the social API Worker, e.g. https://oravis.<account>.workers.dev; without it, sign-ins, posts and points
 // stay in each visitor's browser). Once the Node server is deployed on the same domain, host that instead of
 // this folder.
 import fs from 'node:fs';

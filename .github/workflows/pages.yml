@@ -2,7 +2,7 @@
 # One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions,
 # then Custom domain: useoravis.app and Enforce HTTPS.
 # Optional repository variable (Settings > Secrets and variables > Actions > Variables):
-#   SOCIAL_API  URL of the social API Worker (worker/), e.g. https://oravis-api.<account>.workers.dev.
+#   SOCIAL_API  URL of the social API Worker (worker/), e.g. https://oravis.<account>.workers.dev.
 #               Unset, sign-ins, posts and points stay in each visitor's browser.
 name: Pages
 

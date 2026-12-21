@@ -5,7 +5,7 @@
 # Secrets, set in the Cloudflare dashboard (Worker > Settings > Variables and Secrets), never in this file:
 #   UPSTASH_REDIS_REST_URL    the REST URL of the Upstash database
 #   UPSTASH_REDIS_REST_TOKEN  its REST token
-name = "oravis-api"
+name = "oravis"
 main = "dist/worker/index.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]

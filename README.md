@@ -392,7 +392,7 @@ requests are kept in the Durable Object's own storage so they survive a restart.
 
    | Setting | Value |
    | --- | --- |
-   | Project name | `oravis-api` (must match `name` in `wrangler.toml`) |
+   | Project name | `oravis` (must match `name` in `wrangler.toml`) |
    | Build command | `npm ci` |
    | Deploy command | `npx wrangler deploy` |
    | Root directory | empty (the repository root) |
@@ -402,7 +402,7 @@ requests are kept in the Durable Object's own storage so they survive a restart.
 3. Once it has deployed, open the Worker's **Settings > Variables and Secrets** and add two variables of type
    **Secret**: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Use the Secret type: plain-text variables
    added in the dashboard are replaced by the ones in `wrangler.toml` on the next deploy.
-4. Open `https://oravis-api.<your-subdomain>.workers.dev/health`. It answers `{"ok":true,"store":"upstash"}` once
+4. Open `https://oravis.<your-subdomain>.workers.dev/health`. It answers `{"ok":true,"store":"upstash"}` once
    the secrets are in.
 5. In GitHub, under **Settings > Secrets and variables > Actions > Variables**, add a repository variable
    `SOCIAL_API` with that URL (no trailing slash), then run the Pages workflow again.
