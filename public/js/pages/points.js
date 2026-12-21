@@ -4,7 +4,7 @@ import { $, esc, avatar, copyText, on } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api, state, sub, me, refreshUser } from '../core/store.js';
 import { signAction, requireAuth, openConnect, CHAIN } from '../core/wallet.js';
-import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
+import { pageHead, stat, seg, setSeg, empty, skelRows, xVia } from '../core/ui.js';
 import { toast, toastErr } from '../core/overlay.js';
 import { setQuery, appUrl } from '../core/router.js';
 import { num, shortAddr, compact } from '../core/format.js';
@@ -180,7 +180,7 @@ export default async function render(root, { query, isCurrent }) {
         <div class="lbl">Activate +5% referee boost</div>
         ${f?.referrer ? `<div class="notice acc">${icon('check')}<div>Bound to <a href="/trader/${esc(f.referrer)}" class="mono priv">${esc(shortAddr(f.referrer))}</a>. Your awards carry the +5% boost.</div></div>`
     : `<form class="row pt-bind" data-bind><input class="input mono" name="code" maxlength="16" placeholder="OR-XXXXXX" value="${esc(pre)}" aria-label="Referral code" autocomplete="off" spellcheck="false"><button class="btn sm" type="submit">${signedIn ? 'Bind +5%' : 'Sign in & bind'}</button></form>`}
-        ${f ? `<div class="grid g2"><a class="btn sm" href="https://x.com/intent/post?text=${encodeURIComponent('Earning Season 1 points on Oravis, agentic prediction markets on Robinhood Chain.')}&url=${encodeURIComponent(link)}" target="_blank" rel="noopener">${icon('xlogo')}Post on X</a><button type="button" class="btn sm" data-copyref>${icon('copy')}Copy link</button></div>`
+        ${f ? `<div class="grid g2"><a class="btn sm" href="https://x.com/intent/post?text=${encodeURIComponent('Earning Season 1 points on Oravis, agentic prediction markets on Robinhood Chain.')}&url=${encodeURIComponent(link)}${xVia()}" target="_blank" rel="noopener">${icon('xlogo')}Post on X</a><button type="button" class="btn sm" data-copyref>${icon('copy')}Copy link</button></div>`
     : `<button type="button" class="btn white block" data-connect>${icon('wallet')}Connect Wallet</button>`}
       </div>`;
   };
@@ -193,7 +193,7 @@ export default async function render(root, { query, isCurrent }) {
     s.tiers.forEach((t, i) => { if (total !== null && total >= t.min) cur = i; });
     q('#ptLadder').innerHTML = `<div class="ch"><span class="ic">${icon('layers')}</span><h3>Rebate ladder</h3><span class="sp"></span><span class="tag">Up to ${s.tiers[s.tiers.length - 1].bps} bps</span></div>
       <div class="cb col pt-lad">${s.tiers.map((t, i) => `<div class="pt-li ${i === cur ? 'on' : ''}"><div class="grow"><b>${esc(t.name)}${i === cur ? ' <span class="tag acc">Active</span>' : ''}</b><small class="mono">${num(t.min)}+ pts</small></div><div class="r"><b class="mono">${t.bps ? `${t.bps} bps` : 'Standard'}</b><small class="mono">${t.boost.toFixed(2)}x</small></div></div>`).join('')}
-        <div class="notice pt-soon">${icon('clock')}<div>Fee rebates and any $ORAVIS token drop are <b>Coming soon</b>. There is no token yet; points are tracked from verified, signed actions now.</div></div>
+        <div class="notice pt-soon">${icon('clock')}<div>Fee rebates and any $ORVS token drop are <b>Coming soon</b>. There is no token yet; points are tracked from verified, signed actions now.</div></div>
       </div>`;
   };
   const paintSeason = () => {

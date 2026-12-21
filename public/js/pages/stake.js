@@ -1,4 +1,4 @@
-// Stake: $ORAVIS staking console. The token is not deployed yet, so the console is a disabled form with a
+// Stake: $ORVS staking console. The token is not deployed yet, so the console is a disabled form with a
 // clear "Coming soon" state. Everything else is live: the Season 1 tier ladder, the connected wallet's standing
 // and Robinhood Chain status from the SSE tick.
 import { $, esc, on } from '../core/dom.js';
@@ -15,7 +15,7 @@ const PILLAR_ICON = { activity: 'activity', identity: 'user', social: 'msg', bui
 
 const HOW = [
   ['wallet', 'Non-custodial by design', 'Staking will run through a contract on Robinhood Chain. Tokens move only when you sign a transaction in your own wallet, and unstaking is a wallet action too.'],
-  ['layers', 'One ladder for points and stake', 'Season 1 tiers are earned today with verified wallet actions. Staked $ORAVIS is planned to count toward the same ladder, so both paths lift the same tier.'],
+  ['layers', 'One ladder for points and stake', 'Season 1 tiers are earned today with verified wallet actions. Staked $ORVS is planned to count toward the same ladder, so both paths lift the same tier.'],
   ['percent', 'Perks come from the live config', 'Each tier\'s fee rebate and points boost below is read from the season config the server enforces, not from a brochure. If the config changes, this page changes.'],
   ['lock', 'Published before it opens', 'The token address, staking contract and any warmup or lockup rules will be published here and in Docs before a single deposit is accepted.'],
 ];
@@ -42,7 +42,7 @@ export default async function render(root, { isCurrent }) {
       tabs: `<span id="stkTabs">${seg([['ladder', 'Staking'], ['matrix', 'Tier Matrix'], ['routes', 'Earn Routes']], tab)}</span>`,
       actions: `<span class="tag warn">${icon('clock')} Coming soon</span><button class="icon-btn" type="button" data-act="refresh" aria-label="Refresh">${icon('refresh')}</button>`,
       below: `<div class="pc-below">
-        <span class="pc-chip">${icon('lock')}$${esc(state.status?.brand?.ticker || 'ORAVIS')}<b class="warn">CA: Coming soon</b></span>
+        <span class="pc-chip">${icon('lock')}$${esc(state.status?.brand?.ticker || 'ORVS')}<b class="warn">CA: Coming soon</b></span>
         <span class="pc-chip">${icon('stake')}Staking contract<b class="warn">Not deployed</b></span>
         <span class="sp"></span>
         <a class="pc-chip" id="stkHead" href="${CHAIN.explorer}" target="_blank" rel="noopener"><span class="dot"></span><span>Block —</span></a>
@@ -54,7 +54,7 @@ export default async function render(root, { isCurrent }) {
         <div class="card">
           <div class="ch col stk-ch">
             <div class="row" style="width:100%"><span class="lbl">Season 1 tiers &amp; boosts</span><span class="sp"></span><span class="pc-chip sm">${icon('database')}Live config</span></div>
-            <h3 id="stkPanelTitle">Stake $ORAVIS to climb the same ladder points climb</h3>
+            <h3 id="stkPanelTitle">Stake $ORVS to climb the same ladder points climb</h3>
           </div>
           <div class="cb" id="stkPanel">${skelRows(4, 60)}</div>
         </div>
@@ -63,7 +63,7 @@ export default async function render(root, { isCurrent }) {
         <div class="card stk-console">
           <div class="ch col stk-ch">
             <span class="lbl">Non-custodial staking console</span>
-            <h3>Stake $ORAVIS</h3>
+            <h3>Stake $ORVS</h3>
           </div>
           <div class="cb col gap12" id="stkConsole"></div>
         </div>
@@ -106,7 +106,7 @@ export default async function render(root, { isCurrent }) {
         <div class="stk-big"><b>${num(t.bps)}</b><span>bps fee rebate</span></div>
         <ul class="stk-perks">
           <li>${icon('check')}${(t.boost || 1).toFixed(2)}× points boost</li>
-          <li>${icon('check')}Planned: staked $ORAVIS counts toward ${esc(t.name)}</li>
+          <li>${icon('check')}Planned: staked $ORVS counts toward ${esc(t.name)}</li>
         </ul>
         ${isNext ? `<div class="col gap4"><div class="bar"><i style="width:${(Math.max(0, Math.min(1, mine.tier.progress)) * 100).toFixed(1)}%"></i></div><span class="sub priv">${num(mine.total)} / ${num(t.min)} pts · ${pct(mine.tier.progress)}</span></div>` : ''}
         <a class="btn sm block" href="/points">${reached ? 'View my points' : `Earn ${compact(t.min)} pts`} ${icon('arrowR')}</a>
@@ -132,7 +132,7 @@ export default async function render(root, { isCurrent }) {
         const isCur = mine?.tier?.name === t.name;
         return `<tr class="${isCur ? 'sel' : ''}"><td><b>${esc(t.name)}</b></td><td class="r m">${num(t.min)}</td><td class="r m">${t.bps ? `${num(t.bps)} bps` : '—'}</td><td class="r m">${(t.boost || 1).toFixed(2)}×</td><td class="r"><span class="tag warn">Soon</span></td><td class="r">${!mine ? '<span class="dim">Connect wallet</span>' : isCur ? '<span class="tag solid">Current</span>' : reached ? '<span class="tag acc">Reached</span>' : `<span class="mono muted priv">${num(t.min - total)} pts to go</span>`}</td></tr>`;
       }).join('')}</tbody></table></div>
-      <p class="sub mt12">Points path: live now, from verified wallet actions. Staking path: opens when $ORAVIS and the staking contract are deployed on Robinhood Chain.</p>`;
+      <p class="sub mt12">Points path: live now, from verified wallet actions. Staking path: opens when $ORVS and the staking contract are deployed on Robinhood Chain.</p>`;
   }
 
   function routes() {
@@ -148,7 +148,7 @@ export default async function render(root, { isCurrent }) {
     const el = $('#stkPanel', root);
     if (!el) return;
     if (!season) { el.innerHTML = skelRows(4, 60); return; }
-    $('#stkPanelTitle', root).textContent = tab === 'matrix' ? 'Tier matrix: points path today, staking path next' : tab === 'routes' ? 'Earn routes that move you up the ladder' : 'Stake $ORAVIS to climb the same ladder points climb';
+    $('#stkPanelTitle', root).textContent = tab === 'matrix' ? 'Tier matrix: points path today, staking path next' : tab === 'routes' ? 'Earn routes that move you up the ladder' : 'Stake $ORVS to climb the same ladder points climb';
     el.innerHTML = tab === 'matrix' ? matrix() : tab === 'routes' ? routes() : tierCards();
   }
 
@@ -157,7 +157,7 @@ export default async function render(root, { isCurrent }) {
     const el = $('#stkConsole', root);
     if (!el) return;
     const addr = me();
-    const tk = state.status?.brand?.ticker || 'ORAVIS';
+    const tk = state.status?.brand?.ticker || 'ORVS';
     const l = state.live?.chain || {};
     el.innerHTML = `
       <div class="seg stk-side">${[['stake', 'Stake'], ['unstake', 'Unstake']].map(([v, lab]) => `<button type="button" data-side="${v}" class="${side === v ? 'on' : ''}">${lab}</button>`).join('')}</div>
@@ -175,7 +175,7 @@ export default async function render(root, { isCurrent }) {
       </div>
       <button class="btn lg block pc-off" type="button" disabled>${icon('lock')} ${side === 'stake' ? 'Staking' : 'Unstaking'} opens at token launch</button>
       ${addr ? '' : `<button class="btn white block" type="button" data-act="connect">${icon('wallet')} Connect wallet to track your tier</button>`}
-      <p class="sub" style="margin:0">Nothing on this page can move funds. The form unlocks once the $ORAVIS contract address is published.</p>`;
+      <p class="sub" style="margin:0">Nothing on this page can move funds. The form unlocks once the $ORVS contract address is published.</p>`;
   }
 
   function paintMine() {

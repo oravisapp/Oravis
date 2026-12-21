@@ -14,9 +14,9 @@ services:
       - key: TOKEN_CA
         sync: false
       - key: X_URL
-        sync: false
+        value: https://x.com/oravisapp
       - key: X_HANDLE
-        sync: false
+        value: "@oravisapp"
       - key: ANTHROPIC_API_KEY
         sync: false
     disk:

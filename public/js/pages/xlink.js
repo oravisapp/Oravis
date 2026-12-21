@@ -3,7 +3,7 @@
 import { $, esc, avatar, copyText, every, on } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/store.js';
-import { empty, skelRows, LOGO } from '../core/ui.js';
+import { empty, skelRows, LOGO, xVia } from '../core/ui.js';
 import { toast, modal } from '../core/overlay.js';
 import { toggleLeg, inSlip, onSlip } from '../core/slip.js';
 import { areaChart } from '../core/chart.js';
@@ -127,7 +127,7 @@ export default async function render(root, { params, query, isCurrent }) {
           <div class="ch"><span class="ic">${icon('share')}</span><h3>Share &amp; embed</h3></div>
           <div class="cb col gap12">
             <div class="bd-url-row"><span class="mono ellipsis">${esc(linkUrl(slug).replace(/^https?:\/\//, ''))}</span><button type="button" class="btn xs" data-copy="${esc(linkUrl(slug))}">${icon('copy')}Copy</button></div>
-            <div class="grid g2"><a class="btn sm" href="https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(linkUrl(slug))}" target="_blank" rel="noopener">${icon('xlogo')}Post on X</a><button type="button" class="btn sm" data-copy="${esc(sn.iframe)}">${icon('code')}Copy embed</button></div>
+            <div class="grid g2"><a class="btn sm" href="https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(linkUrl(slug))}${xVia()}" target="_blank" rel="noopener">${icon('xlogo')}Post on X</a><button type="button" class="btn sm" data-copy="${esc(sn.iframe)}">${icon('code')}Copy embed</button></div>
           </div>
         </div>
         <div class="card">

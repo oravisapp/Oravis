@@ -15,12 +15,13 @@ export const config = {
 
   brand: {
     name: env.BRAND_NAME || 'Oravis',
-    ticker: env.BRAND_TICKER || 'ORAVIS',
+    ticker: env.BRAND_TICKER || 'ORVS',
     tagline: 'Agentic Prediction Markets',
     // Contract address is not live yet. Set TOKEN_CA once the token is deployed.
     contract: env.TOKEN_CA || '',
-    xUrl: env.X_URL || '',
-    xHandle: env.X_HANDLE || '',
+    // Official X account. Set X_URL=off to hide the X links.
+    xUrl: env.X_URL === 'off' ? '' : env.X_URL || 'https://x.com/oravisapp',
+    xHandle: env.X_HANDLE || '@oravisapp',
   },
 
   chain: {

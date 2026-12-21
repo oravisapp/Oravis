@@ -11,7 +11,13 @@ import { num, usd, gwei, ago, shortAddr } from './format.js';
 
 // The single-file build passes the logo inline as a data URI.
 export const LOGO = globalThis.ORAVIS_LOGO || '/img/logo.svg';
-const brand = () => state.status?.brand || { name: 'Oravis', ticker: 'ORAVIS', contract: '', xUrl: '', xHandle: '' };
+const brand = () => state.status?.brand || { name: 'Oravis', ticker: 'ORVS', contract: '', xUrl: 'https://x.com/oravisapp', xHandle: '@oravisapp' };
+// `&via=handle` for X share intents, so posts credit the official account.
+export const xVia = () => {
+  const b = brand();
+  const handle = b.xUrl ? String(b.xHandle || '').replace(/^@/, '') : '';
+  return handle ? `&via=${encodeURIComponent(handle)}` : '';
+};
 
 /* ------------------------------------------------------------------ header */
 function menuItem(n) {

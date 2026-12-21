@@ -62,8 +62,8 @@ Copy `.env.example` to `.env`. The server loads it automatically. Every setting 
 | `PORT` | HTTP port (default 3000) |
 | `DATA_DIR` | Folder for the JSON database (default `./data`). Use a persistent disk in production. |
 | `PUBLIC_URL` | Public base URL for absolute links in share cards |
-| `TOKEN_CA` | $ORAVIS contract address. Empty shows "CA: Coming soon". |
-| `X_URL`, `X_HANDLE` | Official X account. Empty hides the X links. |
+| `TOKEN_CA` | $ORVS contract address. Empty shows "CA: Coming soon". |
+| `X_URL`, `X_HANDLE` | Official X account, default [@oravisapp](https://x.com/oravisapp). `X_URL=off` hides the X links. |
 | `ANTHROPIC_API_KEY` | Enables Claude narration in Ask Oravis |
 | `AI_MODEL` | Claude model for narration (default `claude-opus-5-5`) |
 | `RH_RPC` | Private Robinhood Chain RPC endpoint (defaults to the public mainnet RPC) |
@@ -75,7 +75,7 @@ background pollers. It needs a host that keeps a process running (not a serverle
 social features, a persistent disk for `DATA_DIR`.
 
 **Render:** push this folder to a Git repository and create a new Blueprint. `render.yaml` provisions a web service
-with a 1 GB disk mounted at `/var/data`. Set `TOKEN_CA`, `X_URL`, `X_HANDLE` and `ANTHROPIC_API_KEY` in the dashboard
+with a 1 GB disk mounted at `/var/data`. Set `TOKEN_CA` and `ANTHROPIC_API_KEY` in the dashboard
 when you have them.
 
 **Railway / Fly.io / any Docker host:**
@@ -122,7 +122,7 @@ What differs from the Node deployment:
 Non-secret settings can be baked in at build time: `TOKEN_CA`, `X_URL`, `X_HANDLE`, `PUBLIC_URL`, `RH_RPC`.
 
 ```bash
-TOKEN_CA=0x... X_URL=https://x.com/yourhandle npm run build:html
+TOKEN_CA=0x... npm run build:html
 ```
 
 ## API overview
