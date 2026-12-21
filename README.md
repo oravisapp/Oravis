@@ -48,7 +48,6 @@ deployed; the public API and the MCP endpoint need the Node server, which you ca
 - [MCP server](#mcp-server)
 - [Project layout](#project-layout)
 - [Rough edges](#rough-edges)
-- [Disclaimers](#disclaimers)
 
 ## A tour of the app
 
@@ -656,14 +655,3 @@ Things we know about and have not fully solved:
 - **The JSON store** is fine for thousands of users, not millions. It is one module to swap.
 - **Model odds are a model.** The touch probability assumes a random walk with recent volatility; real markets
   jump. Treat it as a ranking, not a price.
-
-## Disclaimers
-
-Oravis is an independent project. It is not affiliated with, endorsed by or sponsored by Polymarket,
-Hyperliquid, Robinhood or Privy; their names are used only to say where data and services come from.
-
-Nothing in the app or in this repository is financial advice. Prices and probabilities come from third-party
-venues and can be stale, wrong or unavailable. Prediction markets and perps can lose you all of what you put in,
-and they are restricted or illegal in some places. Check the rules where you live.
-
-There is no license file yet, so default copyright applies to this code. Please ask before reusing it.
