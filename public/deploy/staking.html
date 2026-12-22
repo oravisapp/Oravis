@@ -218,33 +218,90 @@ a { color: var(--ink); }
     $('deployHint').textContent = !connected ? '' : !tokenOk ? 'Enter a token address that checks out.' : cooldownSecs() === null ? 'Cooldown must be a whole number from 0 to 30.' : !isAddr(owner) ? 'Enter a valid owner address.' : `Deploys to ${chainId === RH.id ? RH.name : 'chain ' + chainId}.`;
   }
 
-  $('deployBtn').onclick = async () => {
+  // Most mobile wallets refuse a transaction with no recipient, which is what a plain contract creation is. So the
+  // default route sends the build to the deterministic deployment proxy (the same CREATE2 factory on almost every
+  // EVM chain, Robinhood Chain included): an ordinary call with a recipient. The owner is a constructor argument, so
+  // the factory has no rights over the contract. "Deploy directly" is the plain creation, for wallets that prefer it.
+  const FACTORY = '0x4e59b44847b379578588920ca78fbf26c0b4956c';
+  const hex = (n) => '0x' + n.toString(16);
+  const eth = (wei) => (Number(wei) / 1e18).toFixed(wei < 10n ** 14n ? 8 : 6);
+  async function pub(method, params) {
+    const r = await fetch(RH.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).then((x) => x.json());
+    if (r.error) throw Object.assign(new Error(r.error.message), { data: r.error.data });
+    return r.result;
+  }
+  // Reads go through the wallet and fall back to the public Robinhood Chain RPC when the wallet cannot answer.
+  const rd = async (method, params) => {
+    try { return await rq(method, params); } catch (e) { if (chainId === RH.id) return pub(method, params); throw e; }
+  };
+  const errText = (e) => {
+    if (e?.code === 4001 || /user rejected|user denied|cancel/i.test(e?.message || '')) return 'The transaction was rejected in the wallet.';
+    const m = e?.message || e?.data?.message || (typeof e === 'string' ? e : '') || 'The wallet could not send the transaction.';
+    return `${m}${e?.code !== undefined ? ` (code ${e.code})` : ''}`;
+  };
+
+  async function deploy(direct) {
+    if (busy) return;
     busy = true; gate();
-    const data = art.bytecode + argsHex();
+    const init = art.bytecode + argsHex();
+    let viaFactory = false;
     try {
-      msg('deployMsg', 'Confirm the transaction in your wallet…');
-      const hash = await rq('eth_sendTransaction', [{ from: account, data }]);
+      if (chainId !== RH.id) throw new Error(`Switch the wallet to ${RH.name} first (step 1).`);
+      msg('deployMsg', 'Preparing the transaction…');
+      let tx;
+      let predicted = null;
+      if (!direct) {
+        const code = await rd('eth_getCode', [FACTORY, 'latest']).catch(() => '0x');
+        viaFactory = !!code && code.length > 2;
+      }
+      if (viaFactory) {
+        const salt = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        tx = { from: account, to: FACTORY, data: '0x' + salt + init.slice(2), value: '0x0' };
+        const out = await rd('eth_call', [tx, 'latest']);
+        predicted = '0x' + String(out || '').replace(/^0x/, '').slice(0, 40);
+        if (!isAddr(predicted) || /^0x0{40}$/.test(predicted)) throw new Error('The deployment factory would not accept this build.');
+      } else {
+        tx = { from: account, data: init, value: '0x0' };
+      }
+      const est = BigInt(await rd('eth_estimateGas', [tx]));
+      const gas = (est * 13n) / 10n;
+      const price = (BigInt(await rd('eth_gasPrice', [])) * 12n) / 10n;
+      const bal = BigInt(await rd('eth_getBalance', [account, 'latest']));
+      const need = gas * price;
+      if (bal < need) throw new Error(`Not enough ETH for gas on ${RH.name}. This deploy needs about ${eth(need)} ETH and the wallet holds ${eth(bal)} ETH. Bridge a little ETH to ${RH.name}, then try again.`);
+      tx.gas = hex(gas);
+      tx.gasPrice = hex(price);
+      msg('deployMsg', `Confirm the transaction in your wallet. Gas: about ${eth(need)} ETH.`);
+      const hash = await rq('eth_sendTransaction', [tx]);
       msg('deployMsg', `Sent. Waiting for the block… <span class="mono">${esc(hash)}</span>`);
       let rcpt = null;
-      for (let i = 0; i < 180 && !rcpt; i++) { await new Promise((r) => setTimeout(r, 2000)); rcpt = await rq('eth_getTransactionReceipt', [hash]).catch(() => null); }
+      for (let i = 0; i < 180 && !rcpt; i++) { await new Promise((r) => setTimeout(r, 2000)); rcpt = await rd('eth_getTransactionReceipt', [hash]).catch(() => null); }
       if (!rcpt) throw new Error('No receipt after 6 minutes. Check the transaction in your wallet.');
       if (rcpt.status !== '0x1') throw new Error('The transaction failed on chain.');
-      const addr = rcpt.contractAddress;
-      const [tok, cd, own] = await Promise.all([call(addr, SEL.token), call(addr, SEL.cooldown), call(addr, SEL.owner)]);
+      const addr = viaFactory ? predicted : rcpt.contractAddress;
+      const code = await rd('eth_getCode', [addr, 'latest']);
+      if (!code || code.length <= 2) throw new Error('The transaction went through, but no contract was found at the expected address.');
+      const [tok, cd, own] = await Promise.all([rd('eth_call', [{ to: addr, data: SEL.token }, 'latest']), rd('eth_call', [{ to: addr, data: SEL.cooldown }, 'latest']), rd('eth_call', [{ to: addr, data: SEL.owner }, 'latest'])]);
       const back = (x) => '0x' + x.slice(-40);
-      const exp = chainId === RH.id ? RH.explorer : null;
       $('c4').hidden = false;
       $('outAddr').textContent = addr;
-      if (exp) $('outLink').href = `${exp}/address/${addr}`; else $('outLink').hidden = true;
+      $('outLink').href = `${RH.explorer}/address/${addr}`;
       $('outCheck').innerHTML = `<dt>Token</dt><dd class="mono">${esc(back(tok))}</dd><dt>Cooldown</dt><dd>${parseInt(cd, 16) / 86400} days</dd><dt>Owner</dt><dd class="mono">${esc(back(own))}</dd><dt>Transaction</dt><dd class="mono">${esc(hash)}</dd>`;
       $('vArgs').textContent = argsHex();
+      deployed = true;
       msg('deployMsg', 'Deployed.', 'good');
       $('c4').scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
-      msg('deployMsg', esc(e.message || 'Deploy failed.'), 'bad');
-      busy = false; gate();
+      const alt = direct ? 'Try again with <b>Deploy contract</b>, which goes through the deployment factory.' : 'If your wallet keeps refusing, try <button class="ghost" type="button" id="directBtn" style="padding:6px 12px;font-size:14px">Deploy directly</button>';
+      msg('deployMsg', `${esc(errText(e))}<div style="margin-top:8px">${alt}</div>`, 'bad');
+      const d = $('directBtn');
+      if (d) d.onclick = () => deploy(true);
+    } finally {
+      busy = deployed; gate();
     }
-  };
+  }
+  let deployed = false;
+  $('deployBtn').onclick = () => deploy(false);
   $('copyBtn').onclick = () => navigator.clipboard.writeText($('outAddr').textContent).then(() => { $('copyBtn').textContent = 'Copied'; setTimeout(() => ($('copyBtn').textContent = 'Copy address'), 1500); });
 })();
 </script>
