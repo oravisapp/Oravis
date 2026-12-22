@@ -11,7 +11,8 @@ import { num, usd, gwei, ago, shortAddr } from './format.js';
 
 // The single-file build passes the logo inline as a data URI.
 export const LOGO = globalThis.ORAVIS_LOGO || '/img/logo.svg';
-const brand = () => state.status?.brand || { name: 'Oravis', ticker: 'ORVS', contract: '', xUrl: 'https://x.com/oravisapp', xHandle: '@oravisapp' };
+// Shown until /api/v1/status answers, so the $ORVS address is right from the first paint on slow connections.
+const brand = () => state.status?.brand || { name: 'Oravis', ticker: 'ORVS', contract: '0xe2e85fd7aa5125a8408288d079373f68bac79f4c', xUrl: 'https://x.com/oravisapp', xHandle: '@oravisapp' };
 // `&via=handle` for X share intents, so posts credit the official account.
 export const xVia = () => {
   const b = brand();

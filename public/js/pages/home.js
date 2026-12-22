@@ -71,7 +71,7 @@ export default async function render(root) {
   <section class="home">
     <div class="floats" id="floats"></div>
     <div class="hero">
-      <div class="fade-up" style="animation-delay:.15s">${caPill()}</div>
+      <div class="fade-up" id="heroCa" style="animation-delay:.15s">${caPill()}</div>
       <h1 aria-label="Command live outcomes.">${words.map((w, i) => `<span class="blur-word" style="animation-delay:${0.25 + i * 0.16}s">${w}</span>`).join(' ')}</h1>
       <p class="lead fade-up" style="animation-delay:.7s">Ask Oravis to scan live arbitrage, compose multi-leg parlays, or route straight into live outcome books on Robinhood Chain.</p>
       <form class="askbox fade-up" id="askForm" style="animation-delay:.85s">
@@ -128,6 +128,7 @@ export default async function render(root) {
   };
   paint(state.live);
   const unTick = sub('tick', paint);
+  const unStatus = sub('status', () => { const el = document.getElementById('heroCa'); if (el) el.innerHTML = caPill(); });
 
   // Floating live cards
   const floats = $('#floats', root);
@@ -211,6 +212,7 @@ export default async function render(root) {
   else cards.forEach((c) => { c.el.style.transform = `rotateX(16deg) rotateY(${c.sl.ry}deg) scale(${0.78 + c.sl.z * 0.3})`; });
 
   return () => {
+    unStatus();
     unTick();
     stopPool();
     clearInterval(cycle);
