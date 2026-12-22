@@ -4,6 +4,9 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
+    paths: ['contracts/**']
   workflow_dispatch:
 
 permissions:
@@ -30,3 +33,22 @@ jobs:
           SOCIAL_API: https://oravis.oravisapp.workers.dev
       - name: Build the Worker
         run: npm run build:worker
+
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci
+      - name: Test the staking contract
+        run: npm test
+      - name: Check the committed build matches the source
+        run: npm run build && git diff --exit-code -- build ../public/deploy/OravisStaking.json

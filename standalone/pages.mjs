@@ -58,6 +58,7 @@ fs.writeFileSync(indexPath, index);
 
 const copy = (rel) => fs.cpSync(path.join(PUBLIC, rel), path.join(SITE, rel), { recursive: true });
 if (privy) copy('js/vendor/privy');
+copy('deploy'); // owner tool: /deploy/staking.html deploys the $ORVS staking contract from the owner's wallet
 for (const f of ['img/og.png', 'img/logo-256.png', 'img/logo.svg', 'img/icon-192.png', 'img/icon-512.png', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png']) copy(f);
 
 // GitHub Pages answers unknown paths with 404.html. Send them to the same route in the hash router.

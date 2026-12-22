@@ -268,7 +268,8 @@ Being specific about this is part of the product:
 
 - **$ORVS** has no contract yet. The ticker shows "CA: Coming soon" until `TOKEN_CA` is set.
 - **Staking and the vault** show their planned rules and the live data they will use, but the forms are disabled
-  because the contracts are not deployed.
+  because the contracts are not deployed. The staking contract is written and tested in [`contracts/`](contracts/)
+  and waits for the $ORVS address; the owner deploys it from their own wallet at `/deploy/staking.html`.
 - **Trading** happens on the source venue. Oravis prices and quotes; it does not hold funds or route orders.
 - **Dark Pool, Zero-Loss Parlays, Privacy (shielded balances) and x402 pay-per-call** are roadmap pages.
 - **Duels** settle for reputation points when the market resolves. No money moves.
@@ -636,9 +637,12 @@ public/              the browser app, plain ES modules
 privy/               source of the Privy login island
 standalone/          the single-file build (in-page engine, browser shims) and the GitHub Pages build
 worker/              the social API on Cloudflare Workers (entry, Durable Object, build script); see wrangler.toml
+contracts/           OravisStaking.sol, its Hardhat tests, the verified build (see contracts/README.md)
+public/deploy/       owner tool: deploys the staking contract from the owner's wallet
 docs/images/         the pictures in this file
 .github/             dependabot.yml (weekly dependency updates); workflows/: pages.yml publishes the site,
-                     ci.yml builds every pull request, keepalive.yml pings a Node host when KEEPALIVE_URL is set
+                     ci.yml builds every pull request and tests the contracts, keepalive.yml pings a Node host
+                     when KEEPALIVE_URL is set
 ```
 
 ### Rebuilding the Privy bundle

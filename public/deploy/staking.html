@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Deploy $ORVS staking · Oravis</title>
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<style>
+:root { --ink: #07080f; --dim: #6b7087; --soft: #3a3e52; --line: rgba(7, 8, 15, 0.1); --panel: #f6f7fb; --good: #15803d; --bad: #c2253f; --warn: #a15c07; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.5 Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.mono, code, input { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
+header img { width: 34px; height: 34px; }
+header b { font-size: 20px; letter-spacing: -0.02em; }
+header .sp { flex: 1; }
+.tag { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--soft); }
+h1 { font-size: 38px; line-height: 1.08; letter-spacing: -0.04em; margin: 0 0 12px; }
+.lead { color: var(--soft); margin: 0 0 28px; }
+.card { border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
+.step { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.num { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; }
+.step h2 { font-size: 19px; margin: 0; letter-spacing: -0.02em; }
+.card.off { opacity: 0.45; pointer-events: none; }
+label { display: block; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin: 14px 0 6px; }
+input { width: 100%; font-size: 15px; padding: 12px 14px; border: 1px solid rgba(7, 8, 15, 0.18); border-radius: 12px; color: var(--ink); background: #fff; }
+input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.hint { font-size: 14px; color: var(--dim); margin-top: 6px; }
+button { font: inherit; font-weight: 600; font-size: 15px; padding: 11px 18px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+button.ghost { background: #fff; color: var(--ink); border-color: rgba(7, 8, 15, 0.18); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; font-size: 15px; margin-top: 10px; }
+.kv dt { color: var(--dim); }
+.kv dd { margin: 0; word-break: break-all; }
+.msg { font-size: 15px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel); }
+.msg.good { color: var(--good); background: #effaf3; }
+.msg.bad { color: var(--bad); background: #fdf0f2; }
+.msg.warn { color: var(--warn); background: #fdf7ec; }
+.big { font-size: 17px; font-weight: 600; word-break: break-all; }
+ol { padding-left: 20px; color: var(--soft); }
+ol li { margin: 6px 0; }
+a { color: var(--ink); }
+.foot { font-size: 14px; color: var(--dim); margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/img/logo.svg" alt=""><b>Oravis</b><span class="sp"></span><span class="tag">Owner tool</span></header>
+  <h1>Deploy $ORVS staking</h1>
+  <p class="lead">Deploys the Oravis staking contract from your own wallet. Your wallet pays the gas and your address becomes the owner. Nothing is sent anywhere else.</p>
+
+  <section class="card" id="c1">
+    <div class="step"><span class="num">1</span><h2>Connect a wallet</h2></div>
+    <div class="row" id="wallets"></div>
+    <div id="walletMsg"></div>
+    <dl class="kv" id="acct" hidden>
+      <dt>Account</dt><dd id="acctAddr" class="mono"></dd>
+      <dt>Network</dt><dd id="acctChain"></dd>
+      <dt>Gas balance</dt><dd id="acctBal" class="mono"></dd>
+    </dl>
+    <div class="row" style="margin-top:14px" id="switchRow" hidden><button class="ghost" id="switchBtn" type="button">Switch to Robinhood Chain</button></div>
+  </section>
+
+  <section class="card off" id="c2">
+    <div class="step"><span class="num">2</span><h2>Settings</h2></div>
+    <label for="tokenIn">$ORVS contract address (CA)</label>
+    <input id="tokenIn" placeholder="0x…" autocomplete="off" spellcheck="false">
+    <div id="tokenMsg"></div>
+    <label for="cdIn">Unstake cooldown (days, 0 to 30)</label>
+    <input id="cdIn" type="number" min="0" max="30" step="1" value="7">
+    <div class="hint">Time between asking to unstake and withdrawing. It is fixed forever once deployed.</div>
+    <label for="ownerIn">Owner</label>
+    <input id="ownerIn" placeholder="0x…" autocomplete="off" spellcheck="false">
+    <div class="hint">Can pause new stakes and recover tokens sent by mistake. Can never take anyone's stake.</div>
+  </section>
+
+  <section class="card off" id="c3">
+    <div class="step"><span class="num">3</span><h2>Deploy</h2></div>
+    <div class="row"><button id="deployBtn" type="button" disabled>Deploy contract</button><span class="hint" id="deployHint"></span></div>
+    <div id="deployMsg"></div>
+  </section>
+
+  <section class="card" id="c4" hidden>
+    <div class="step"><span class="num">4</span><h2>Done</h2></div>
+    <div class="hint">Staking contract address</div>
+    <div class="big mono" id="outAddr"></div>
+    <div class="row" style="margin-top:12px"><button id="copyBtn" type="button">Copy address</button><a id="outLink" target="_blank" rel="noopener">Open in explorer</a></div>
+    <dl class="kv" id="outCheck"></dl>
+    <div class="msg">Send this address to the Oravis team so the Stake page can switch from "Not deployed" to live.</div>
+    <p style="margin:18px 0 6px;font-weight:600">Verify the source on the explorer</p>
+    <ol>
+      <li>Open the contract in the explorer and choose <b>Verify &amp; Publish</b>, method <b>Solidity (Standard JSON input)</b>.</li>
+      <li>Compiler <code id="vCompiler"></code>, upload <a href="https://github.com/oravisapp/Oravis/blob/main/contracts/build/OravisStaking.standard-input.json" target="_blank" rel="noopener">OravisStaking.standard-input.json</a>.</li>
+      <li>If the explorer asks for constructor arguments, paste: <code id="vArgs" style="word-break:break-all"></code></li>
+    </ol>
+  </section>
+
+  <p class="foot">Source and tests: <a href="https://github.com/oravisapp/Oravis/tree/main/contracts" target="_blank" rel="noopener">github.com/oravisapp/Oravis/contracts</a>. The contract pays no rewards: staking is utility, not yield.</p>
+</div>
+<script>
+(() => {
+  const RH = { id: 4663, hex: '0x1237', name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://robinhoodchain.blockscout.com' };
+  const SEL = { token: '0xfc0c546a', cooldown: '0x787a08a6', owner: '0x8da5cb5b', symbol: '0x95d89b41', decimals: '0x313ce567', name: '0x06fdde03' };
+  const $ = (id) => document.getElementById(id);
+  const isAddr = (s) => /^0x[0-9a-fA-F]{40}$/.test(s);
+  const pad = (hex) => hex.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+  const msg = (el, text, kind = '') => { $(el).innerHTML = text ? `<div class="msg ${kind}">${text}</div>` : ''; };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let art = null, provider = null, account = null, chainId = null, tokenOk = false, busy = false;
+
+  fetch('OravisStaking.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => { art = j; $('vCompiler').textContent = j.compiler; refresh(); })
+    .catch(() => msg('deployMsg', 'Could not load the contract build. Reload the page.', 'bad'));
+
+  // ---------- wallets (EIP-6963, then window.ethereum) ----------
+  const found = new Map();
+  const addWallet = (info, p) => {
+    if ([...found.values()].some((w) => w.p === p)) return;
+    found.set(info.uuid || info.name, { info, p });
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost';
+    b.innerHTML = (info.icon ? `<img src="${esc(info.icon)}" alt="" style="width:18px;height:18px;vertical-align:-4px;margin-right:8px">` : '') + esc(info.name || 'Browser wallet');
+    b.onclick = () => connect(p);
+    $('wallets').appendChild(b);
+  };
+  window.addEventListener('eip6963:announceProvider', (e) => addWallet(e.detail.info, e.detail.provider));
+  window.dispatchEvent(new Event('eip6963:requestProvider'));
+  setTimeout(() => {
+    if (!found.size && window.ethereum) addWallet({ name: 'Browser wallet' }, window.ethereum);
+    if (!found.size) msg('walletMsg', 'No wallet found. Open this page in a browser with a wallet extension (MetaMask, Rabby, Coinbase Wallet) or inside your wallet app\'s browser.', 'warn');
+  }, 400);
+
+  const rq = (method, params = []) => provider.request({ method, params });
+  const call = async (to, data) => rq('eth_call', [{ to, data }, 'latest']);
+
+  async function connect(p) {
+    provider = p;
+    try {
+      const accs = await rq('eth_requestAccounts');
+      account = accs[0];
+      p.on?.('accountsChanged', (a) => { account = a[0] || null; refresh(); });
+      p.on?.('chainChanged', () => refresh());
+      if (!isAddr($('ownerIn').value)) $('ownerIn').value = account;
+      msg('walletMsg', '');
+      await refresh();
+    } catch (e) { msg('walletMsg', esc(e.message || 'The wallet refused the connection.'), 'bad'); }
+  }
+
+  async function refresh() {
+    if (!provider || !account) return gate();
+    try { chainId = parseInt(await rq('eth_chainId'), 16); } catch { chainId = null; }
+    $('acct').hidden = false;
+    $('acctAddr').textContent = account;
+    $('acctChain').textContent = chainId === RH.id ? `${RH.name} (${chainId})` : `Chain ${chainId}`;
+    $('switchRow').hidden = chainId === RH.id;
+    try {
+      const wei = BigInt(await rq('eth_getBalance', [account, 'latest']));
+      $('acctBal').textContent = `${(Number(wei) / 1e18).toFixed(6)} ETH`;
+      if (wei === 0n) msg('walletMsg', 'This wallet has no ETH on this network, so it cannot pay gas yet.', 'warn');
+    } catch { $('acctBal').textContent = '—'; }
+    await checkToken();
+    gate();
+  }
+
+  $('switchBtn').onclick = async () => {
+    try { await rq('wallet_switchEthereumChain', [{ chainId: RH.hex }]); }
+    catch (e) {
+      if (e.code === 4902 || /unrecognized|not added|unknown chain/i.test(e.message || '')) {
+        try { await rq('wallet_addEthereumChain', [{ chainId: RH.hex, chainName: RH.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [RH.rpc], blockExplorerUrls: [RH.explorer] }]); }
+        catch (e2) { msg('walletMsg', esc(e2.message || 'Could not add the network.'), 'bad'); }
+      } else msg('walletMsg', esc(e.message || 'Could not switch network.'), 'bad');
+    }
+    refresh();
+  };
+
+  // ---------- token check ----------
+  const decodeString = (hex) => {
+    const h = hex.replace(/^0x/, '');
+    if (h.length === 64) return decodeURIComponent(h.replace(/(00)+$/, '').replace(/../g, '%$&'));
+    const len = parseInt(h.slice(64, 128), 16);
+    return decodeURIComponent(h.slice(128, 128 + len * 2).replace(/../g, '%$&'));
+  };
+  let lastChecked = '';
+  async function checkToken() {
+    const a = $('tokenIn').value.trim();
+    tokenOk = false;
+    if (!a) return msg('tokenMsg', '');
+    if (!isAddr(a)) return msg('tokenMsg', 'That is not a valid address: it should be 0x followed by 40 characters.', 'bad');
+    if (!provider) return msg('tokenMsg', 'Connect a wallet to check this address.', 'warn');
+    const key = `${chainId}:${a.toLowerCase()}`;
+    lastChecked = key;
+    try {
+      const code = await rq('eth_getCode', [a, 'latest']);
+      if (lastChecked !== key) return;
+      if (!code || code === '0x') return msg('tokenMsg', `No contract at this address on chain ${chainId}. Check the CA, or switch to the network where $ORVS lives.`, 'bad');
+      const [name, sym, dec] = await Promise.all([call(a, SEL.name).then(decodeString).catch(() => '?'), call(a, SEL.symbol).then(decodeString).catch(() => '?'), call(a, SEL.decimals).then((x) => parseInt(x, 16)).catch(() => NaN)]);
+      if (lastChecked !== key) return;
+      if (Number.isNaN(dec)) return msg('tokenMsg', 'A contract is there, but it does not answer like an ERC-20 token.', 'bad');
+      tokenOk = true;
+      msg('tokenMsg', `Token found: <b>${esc(name)} (${esc(sym)})</b>, ${dec} decimals, on chain ${chainId}.${sym.toUpperCase() !== 'ORVS' ? ' The symbol is not ORVS: double-check this is the right contract.' : ''}`, sym.toUpperCase() === 'ORVS' ? 'good' : 'warn');
+    } catch (e) { msg('tokenMsg', esc(e.message || 'Could not read the token.'), 'bad'); }
+  }
+  let t;
+  $('tokenIn').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => checkToken().then(gate), 350); });
+  ['cdIn', 'ownerIn'].forEach((id) => $(id).addEventListener('input', gate));
+
+  // ---------- deploy ----------
+  const cooldownSecs = () => { const d = Number($('cdIn').value); return Number.isInteger(d) && d >= 0 && d <= 30 ? d * 86400 : null; };
+  const argsHex = () => pad($('tokenIn').value.trim()) + pad(cooldownSecs().toString(16)) + pad($('ownerIn').value.trim());
+  function gate() {
+    const connected = !!(provider && account);
+    $('c2').classList.toggle('off', !connected);
+    const owner = $('ownerIn').value.trim();
+    const ready = connected && art && tokenOk && cooldownSecs() !== null && isAddr(owner) && !busy;
+    $('c3').classList.toggle('off', !connected);
+    $('deployBtn').disabled = !ready;
+    $('deployHint').textContent = !connected ? '' : !tokenOk ? 'Enter a token address that checks out.' : cooldownSecs() === null ? 'Cooldown must be a whole number from 0 to 30.' : !isAddr(owner) ? 'Enter a valid owner address.' : `Deploys to ${chainId === RH.id ? RH.name : 'chain ' + chainId}.`;
+  }
+
+  $('deployBtn').onclick = async () => {
+    busy = true; gate();
+    const data = art.bytecode + argsHex();
+    try {
+      msg('deployMsg', 'Confirm the transaction in your wallet…');
+      const hash = await rq('eth_sendTransaction', [{ from: account, data }]);
+      msg('deployMsg', `Sent. Waiting for the block… <span class="mono">${esc(hash)}</span>`);
+      let rcpt = null;
+      for (let i = 0; i < 180 && !rcpt; i++) { await new Promise((r) => setTimeout(r, 2000)); rcpt = await rq('eth_getTransactionReceipt', [hash]).catch(() => null); }
+      if (!rcpt) throw new Error('No receipt after 6 minutes. Check the transaction in your wallet.');
+      if (rcpt.status !== '0x1') throw new Error('The transaction failed on chain.');
+      const addr = rcpt.contractAddress;
+      const [tok, cd, own] = await Promise.all([call(addr, SEL.token), call(addr, SEL.cooldown), call(addr, SEL.owner)]);
+      const back = (x) => '0x' + x.slice(-40);
+      const exp = chainId === RH.id ? RH.explorer : null;
+      $('c4').hidden = false;
+      $('outAddr').textContent = addr;
+      if (exp) $('outLink').href = `${exp}/address/${addr}`; else $('outLink').hidden = true;
+      $('outCheck').innerHTML = `<dt>Token</dt><dd class="mono">${esc(back(tok))}</dd><dt>Cooldown</dt><dd>${parseInt(cd, 16) / 86400} days</dd><dt>Owner</dt><dd class="mono">${esc(back(own))}</dd><dt>Transaction</dt><dd class="mono">${esc(hash)}</dd>`;
+      $('vArgs').textContent = argsHex();
+      msg('deployMsg', 'Deployed.', 'good');
+      $('c4').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      msg('deployMsg', esc(e.message || 'Deploy failed.'), 'bad');
+      busy = false; gate();
+    }
+  };
+  $('copyBtn').onclick = () => navigator.clipboard.writeText($('outAddr').textContent).then(() => { $('copyBtn').textContent = 'Copied'; setTimeout(() => ($('copyBtn').textContent = 'Copy address'), 1500); });
+})();
+</script>
+</body>
+</html>
