@@ -4,6 +4,7 @@
 import { db, save, id } from './store.js';
 import { pm, getMarketsRemote } from './polymarket.js';
 import { logger, usd } from './util.js';
+import { orvsLive, refreshHoldings, SIGNAL_DELAY_MIN, AGENT_LIMITS } from './orvs.js';
 
 const log = logger('signals');
 const MAX_OPEN = 40;
@@ -36,7 +37,7 @@ function thesis(b, m, side, kind) {
 
 /** Publishes up to 4 new calls from `boards` (default: the polled books). Returns how many were published. */
 export function generateSignals(boards = pm.boards) {
-  const open = db.signals.filter((s) => s.status === 'open');
+  const open = db.signals.filter((s) => s.status === 'open' && !s.agentId);
   if (open.length >= MAX_OPEN) return 0;
   const taken = new Set(open.map((s) => s.marketId));
   const pool = boards.filter((b) => !b.ended && (b.type === 'match' || b.type === 'binary') && b.liquidity >= 20000 && b.vol24 >= 40000);
@@ -67,6 +68,60 @@ export function generateSignals(boards = pm.boards) {
   if (db.signals.length > 300) db.signals.length = 300;
   if (picks.length) save();
   return picks.length;
+}
+
+/**
+ * Holder agents ($ORVS): each published agent runs the house rules with its owner's filters. `active(owner)` says
+ * whether the owner still holds the holder minimum. Returns how many calls were published.
+ */
+export function generateHolderSignals(boards = pm.boards, active = () => false) {
+  let published = 0;
+  for (const a of db.orvs?.agents || []) {
+    if (a.removed || !active(a.owner)) continue;
+    const open = db.signals.filter((x) => x.status === 'open' && x.agentId === a.id);
+    if (open.length >= AGENT_LIMITS.openCalls) continue;
+    const taken = new Set(open.map((x) => x.marketId));
+    const room = Math.min(AGENT_LIMITS.perTick, AGENT_LIMITS.openCalls - open.length);
+    const picks = [];
+    for (const b of boards) {
+      if (picks.length >= room) break;
+      if (b.ended || !(b.type === 'match' || b.type === 'binary') || b.liquidity < a.minLiquidity || b.vol24 < 5000) continue;
+      if (a.category !== 'All' && b.category !== a.category) continue;
+      const m = b.markets[0];
+      if (!m || taken.has(m.id)) continue;
+      if (a.strategy === 'momentum') {
+        if (!(Math.abs(m.change24) >= a.move / 100)) continue;
+        const side = m.change24 > 0 ? 0 : 1;
+        const p = sidePrice(m, side);
+        if (p > 0.08 && p < 0.92) picks.push({ b, m, side });
+      } else {
+        const side = m.prices[0] >= m.prices[1] ? 0 : 1;
+        const p = sidePrice(m, side);
+        if (p >= a.band[0] / 100 && p <= a.band[1] / 100 && Number.isFinite(m.spread) && m.spread <= 0.03) picks.push({ b, m, side });
+      }
+    }
+    for (const { b, m, side } of picks) {
+      const entry = sidePrice(m, side);
+      db.signals.unshift({
+        id: id(6), marketId: m.id, boardId: b.id, title: b.title, category: b.category, league: b.league, image: b.image,
+        side, sideLabel: m.yesNo ? (side === 0 ? 'YES' : 'NO') : m.outcomes[side], kind: a.strategy, entry, mark: entry,
+        ...thesis(b, m, side, a.strategy), vol24: m.vol24, liquidity: m.liquidity, status: 'open', createdAt: Date.now(), endDate: m.endDate,
+        conviction: a.strategy === 'momentum' ? 'HIGH' : 'MED', agentId: a.id, agentName: a.name, owner: a.owner,
+      });
+      published++;
+    }
+  }
+  if (db.signals.length > 400) db.signals.length = 400;
+  if (published) save();
+  return published;
+}
+
+/** Owners of published holder agents who still hold the holder minimum, read in one batch. */
+export async function activeAgentOwners() {
+  const owners = (db.orvs?.agents || []).filter((a) => !a.removed).map((a) => a.owner);
+  if (!orvsLive() || !owners.length) return () => false;
+  const read = await refreshHoldings(owners);
+  return (o) => Boolean(read.get(o)?.holder);
 }
 
 /**
@@ -129,23 +184,38 @@ function statsOf(list) {
 }
 
 export function signalStats() {
-  const all = db.signals.map(liveSignal);
+  const all = db.signals.filter((s) => !s.agentId).map(liveSignal);
   const kinds = [...new Set(all.map((s) => s.kind).filter(Boolean))];
   return { ...statsOf(all), byKind: Object.fromEntries(kinds.map((k) => [k, statsOf(all.filter((s) => s.kind === k))])) };
 }
 
-/** The ledger as served at GET /api/v1/signals (?status=open|resolved|all, ?limit=1..200). */
-export function listSignals(query = {}) {
+/**
+ * The ledger as served at GET /api/v1/signals (?status=open|resolved|all, ?limit=1..200, ?scope=house|holders|all).
+ * While $ORVS is live, wallets below the holder minimum see each new call SIGNAL_DELAY_MIN minutes after it is
+ * published; `delayed` says how many calls are waiting for them.
+ */
+export function listSignals(query = {}, { holder = false } = {}) {
   const status = query.status;
+  const scope = ['holders', 'all'].includes(query.scope) ? query.scope : 'house';
   const limit = Math.min(200, Math.max(1, Number(query.limit) || 100));
-  const list = db.signals.filter((s) => !status || status === 'all' || s.status === status).slice(0, limit).map(liveSignal);
-  return { signals: list, stats: signalStats() };
+  const cut = orvsLive() && !holder ? Date.now() - SIGNAL_DELAY_MIN * 60e3 : Infinity;
+  let delayed = 0;
+  const list = db.signals.filter((s) => {
+    if (scope === 'house' ? s.agentId : scope === 'holders' ? !s.agentId : false) return false;
+    if (status && status !== 'all' && s.status !== status) return false;
+    if (s.createdAt > cut && s.status === 'open') { delayed++; return false; }
+    return true;
+  }).slice(0, limit).map(liveSignal);
+  return { signals: list, stats: signalStats(), delayed, delayMin: orvsLive() ? SIGNAL_DELAY_MIN : 0, holder: Boolean(holder) };
 }
 
 export function startSignals() {
   const tick = async () => {
     try {
-      if (pm.boards.length) generateSignals();
+      if (pm.boards.length) {
+        generateSignals();
+        generateHolderSignals(pm.boards, await activeAgentOwners().catch(() => () => false));
+      }
       await markSignals();
     } catch (e) {
       log('tick failed', e.message);

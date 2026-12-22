@@ -7,6 +7,8 @@ import { scanArbitrage, buildParlay, hedgeRails, rangeCurve } from './analytics.
 import { chainState, walletInfo } from './chain.js';
 import { ask } from './agent.js';
 import { isAddress } from './util.js';
+import { sessionFrom } from './auth.js';
+import { orvsLive, isHolder, overLimit, MCP_LIMITS } from './orvs.js';
 
 const PROTOCOL = '2025-06-18';
 const slimBoard = (b) => ({
@@ -102,9 +104,29 @@ export async function handleRpc(msg, sessionId) {
   }
 }
 
+// Tool calls a minute: MCP_LIMITS.anon per caller, MCP_LIMITS.holder for wallets holding the $ORVS holder minimum.
+// A wallet is known from a sign-in session (Authorization: Bearer); the single-file build answers /mcp inside the
+// visitor's own page, which names the connected wallet in x-oravis-wallet.
+async function mcpLimit(req) {
+  if (!orvsLive()) return null;
+  let addr = sessionFrom(req)?.address || null;
+  const named = String(req.get('x-oravis-wallet') || '');
+  if (!addr && config.light && isAddress(named)) addr = named.toLowerCase();
+  const holder = addr ? await isHolder(addr) : false;
+  const max = holder ? MCP_LIMITS.holder : MCP_LIMITS.anon;
+  return overLimit(`mcp:${holder ? addr : req.ip || 'page'}`, max) ? { max, holder } : null;
+}
+
 export function mountMcp(app) {
   app.post('/mcp', async (req, res) => {
     const body = req.body;
+    if (body?.method === 'tools/call') {
+      const hit = await mcpLimit(req);
+      if (hit) {
+        const more = hit.holder ? '' : ` Wallets holding $ORVS get ${MCP_LIMITS.holder} a minute.`;
+        return res.status(429).json(error(body.id ?? null, -32000, `Rate limit: ${hit.max} tool calls a minute.${more}`));
+      }
+    }
     let sid = req.get('mcp-session-id');
     if (body?.method === 'initialize') {
       sid = crypto.randomUUID();

@@ -34,7 +34,7 @@ const isLocal = (url) => typeof url === 'string' && LOCAL.test(url);
 const SOCIAL_API = /^off$/i.test(String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim())
   ? ''
   : String(globalThis.ORAVIS_ENV?.SOCIAL_API || '').trim().replace(/\/+$/, '');
-const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals))(\/|\?|$)/;
+const SOCIAL = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals|orvs|vote|holder-agents))(\/|\?|$)/;
 const isSocial = (url) => Boolean(SOCIAL_API) && typeof url === 'string' && SOCIAL.test(url);
 const AGENT_RUN = /^\/api\/v1\/agent(\?|$)/;
 

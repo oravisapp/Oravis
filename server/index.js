@@ -15,6 +15,8 @@ import { mountMcp } from './mcp.js';
 import { db, flushSync } from './store.js';
 import { persistMode } from './persist.js';
 import { logger } from './util.js';
+import { sessionFrom } from './auth.js';
+import { orvsLive, isHolder, overLimit, API_LIMITS } from './orvs.js';
 
 const log = logger('server');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +52,18 @@ app.use('/mcp', (req, res, next) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, books: pm.boards.length, store: persistMode(), at: Date.now() }));
+// REST requests from outside the site (scripts, bots, other origins): API_LIMITS.anon a minute per IP, and
+// API_LIMITS.holder for a signed-in wallet holding the $ORVS holder minimum. The site's own pages are not counted.
+app.use('/api/v1', async (req, res, next) => {
+  if (!orvsLive() || req.get('sec-fetch-site') === 'same-origin') return next();
+  const addr = sessionFrom(req)?.address;
+  const holder = addr ? await isHolder(addr) : false;
+  const max = holder ? API_LIMITS.holder : API_LIMITS.anon;
+  if (overLimit(`api:${holder ? addr : req.ip}`, max)) {
+    return res.status(429).json({ error: `Rate limit: ${max} requests a minute.${holder ? '' : ` Sign in with a wallet holding $ORVS for ${API_LIMITS.holder}.`}` });
+  }
+  next();
+});
 app.use('/api/v1', api);
 app.use('/api', social);
 mountMcp(app);

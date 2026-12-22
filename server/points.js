@@ -1,6 +1,7 @@
 // Season 1 points: every award is tied to a verified wallet action stored on the server.
 import { db, save, lc } from './store.js';
 import { walletInfo } from './chain.js';
+import { orvsLive, holdings, lastHoldings } from './orvs.js';
 
 export const RULES = {
   signin: { pts: 5, daily: 1, pillar: 'activity', label: 'Wallet verification' },
@@ -47,7 +48,8 @@ export function award(addr, type, meta = {}) {
   // Daily counters older than a week are pruned.
   for (const k of Object.keys(L.daily)) if (k.split(':')[1] < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete L.daily[k];
   const ref = db.referrals[lc(addr)];
-  const boost = ref?.referrer ? 1.05 : 1;
+  // The wallet's tier boost (the higher of its points tier and its $ORVS tier) and the +5% for a bound referral code.
+  const boost = (ref?.referrer ? 1.05 : 1) * effectiveTier(L.total, lastHoldings(addr)?.tierIdx || 0).boost;
   const pts = rule.pts * boost;
   L.base += pts;
   L.pillars[rule.pillar] = (L.pillars[rule.pillar] || 0) + pts;
@@ -75,6 +77,15 @@ export function tierFor(total) {
   for (const x of TIERS) if (total >= x.min) t = x;
   const next = TIERS[TIERS.indexOf(t) + 1] || null;
   return { ...t, next, progress: next ? (total - t.min) / (next.min - t.min) : 1 };
+}
+
+/** The tier a wallet earns at: its points tier, or its $ORVS tier (held + staked) when that one is higher. */
+export function effectiveTier(total, tokenTierIdx = 0) {
+  const byPoints = tierFor(total);
+  const idx = TIERS.findIndex((t) => t.name === byPoints.name);
+  if (!(tokenTierIdx > idx)) return { ...byPoints, via: 'points' };
+  const t = TIERS[Math.min(tokenTierIdx, TIERS.length - 1)];
+  return { ...byPoints, name: t.name, bps: t.bps, boost: t.boost, via: 'orvs' };
 }
 
 export function referralCode(addr) {
@@ -117,7 +128,18 @@ export async function pointsFor(addr) {
   else L.total = L.base + L.referral + (L.chain || 0);
   const standings = standingsList();
   const rank = standings.findIndex((s) => s.address === a) + 1;
-  const tier = tierFor(L.total);
+  // $ORVS path: what the wallet holds and stakes, read live from Robinhood Chain.
+  let orvs = null;
+  if (orvsLive()) {
+    try {
+      const h = await holdings(a);
+      orvs = { held: h.held, staked: h.staked, total: h.total, tier: h.tier, tierIdx: h.tierIdx, holder: h.holder };
+    } catch {
+      const h = lastHoldings(a);
+      if (h) orvs = { held: h.held, staked: h.staked, total: h.total, tier: h.tier, tierIdx: h.tierIdx, holder: h.holder, stale: true };
+    }
+  }
+  const tier = effectiveTier(L.total, orvs?.tierIdx || 0);
   const referees = Object.values(db.referrals).filter((r) => r.referrer === a).length;
   return {
     address: a,
@@ -129,6 +151,7 @@ export async function pointsFor(addr) {
     pillars: L.pillars,
     events: L.events.slice(0, 30),
     tier,
+    orvs,
     rank: rank || null,
     of: standings.length,
     referralCode: db.referrals[a]?.code || `OR-${a.slice(2, 8).toUpperCase()}`,

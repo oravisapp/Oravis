@@ -18,6 +18,7 @@ const EMPTY = () => ({
   referrals: {}, // addr -> { code, referrer, boundAt }
   signals: [], // tracked agent calls
   duels: [], // PvP reputation duels
+  orvs: { ballots: {}, polls: {}, agents: [] }, // $ORVS holder votes and holder-published agents
   stats: { visits: 0 },
 });
 

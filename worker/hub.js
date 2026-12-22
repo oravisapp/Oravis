@@ -16,8 +16,10 @@ import { DurableObject } from 'cloudflare:workers';
 import { Buffer } from 'node:buffer';
 import zlib from 'node:zlib';
 import express, { Res, makeReq } from '../standalone/shims/express.js';
-import { social, settleDuels } from '../server/social.js';
-import { generateSignals, markSignals, listSignals } from '../server/signals.js';
+import { social, settleDuels, reweighVotes } from '../server/social.js';
+import { generateSignals, generateHolderSignals, activeAgentOwners, markSignals, listSignals } from '../server/signals.js';
+import { sessionFrom } from '../server/auth.js';
+import { isHolder } from '../server/orvs.js';
 import { getTopMarkets, buildBoards } from '../server/polymarket.js';
 import { db, lc } from '../server/store.js';
 import { pendingNonce, restoreNonce } from '../server/auth.js';
@@ -39,7 +41,10 @@ const decode = (v) => JSON.parse(String(v).startsWith('gz:') ? zlib.gunzipSync(B
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
 const app = express();
-app.get('/api/v1/signals', (req, res) => res.json(listSignals(req.query)));
+app.get('/api/v1/signals', async (req, res) => {
+  const viewer = sessionFrom(req)?.address;
+  res.json(listSignals(req.query, { holder: viewer ? await isHolder(viewer) : false }));
+});
 app.use('/api', social);
 app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
 
@@ -172,7 +177,9 @@ export class SocialHub extends DurableObject {
       try {
         const markets = await getTopMarkets();
         out.books = markets.length;
-        out.published = generateSignals(buildBoards(markets));
+        const boards = buildBoards(markets);
+        out.published = generateSignals(boards);
+        out.holderCalls = generateHolderSignals(boards, await activeAgentOwners().catch(() => () => false));
         out.marked = await markSignals({ lookup: new Map(markets.map((m) => [m.id, m])) });
         out.open = db.signals.filter((s) => s.status === 'open').length;
       } catch (e) {
@@ -185,6 +192,7 @@ export class SocialHub extends DurableObject {
           console.log('duel settlement failed:', e.message);
         });
       }
+      out.votes = await reweighVotes().catch((e) => e.message);
       await this.dropOldNonces().catch((e) => console.log('nonce cleanup failed:', e.message));
     } finally {
       this.ticking = false;

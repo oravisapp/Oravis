@@ -63,7 +63,7 @@ css = (await esbuild.transform(css, { loader: 'css', minify: true })).code;
 const svg = fs.readFileSync(path.join(PUBLIC, 'img', 'logo.svg'), 'utf8').replace(/\s+/g, ' ').trim();
 const logo = `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[%#<>\n]/g, (c) => encodeURIComponent(c))}`;
 
-const ENV_KEYS = ['TOKEN_CA', 'X_URL', 'X_HANDLE', 'PUBLIC_URL', 'API_ORIGIN', 'PRIVY_APP_ID', 'RH_RPC', 'RH_EXPLORER', 'BRAND_NAME', 'BRAND_TICKER', 'SOCIAL_API'];
+const ENV_KEYS = ['TOKEN_CA', 'X_URL', 'X_HANDLE', 'PUBLIC_URL', 'API_ORIGIN', 'PRIVY_APP_ID', 'RH_RPC', 'RH_EXPLORER', 'BRAND_NAME', 'BRAND_TICKER', 'SOCIAL_API', 'STAKING_CA'];
 const env = Object.fromEntries(ENV_KEYS.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 
 const safeScript = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');

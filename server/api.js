@@ -11,6 +11,7 @@ import { TOOLS } from './mcp.js';
 import { isAddress } from './util.js';
 import { sessionFrom } from './auth.js';
 import { award } from './points.js';
+import { isHolder } from './orvs.js';
 
 export const api = express.Router();
 
@@ -244,4 +245,7 @@ api.post('/agent', wrap(async (req, res) => {
   if (s) award(s.address, 'agent_run', { intent: out.intent });
   res.json(out);
 }));
-api.get('/signals', (req, res) => res.json(listSignals(req.query)));
+api.get('/signals', async (req, res) => {
+  const viewer = sessionFrom(req)?.address;
+  res.json(listSignals(req.query, { holder: viewer ? await isHolder(viewer) : false }));
+});

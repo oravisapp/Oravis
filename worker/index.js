@@ -8,7 +8,7 @@ import './env.js';
 export { SocialHub } from './hub.js';
 
 // The routes of server/social.js, as mounted under /api by the Node server, plus the signal ledger (worker/hub.js).
-const ROUTES = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals|agent\/run))(\/|$)/;
+const ROUTES = /^\/api\/(auth\/(nonce|verify|me|logout)|v1\/(feed|posts|follow|users|traders|profile|builders|links|proposals|duels|points|referral|checkin|signals|agent\/run|orvs|vote|holder-agents))(\/|$)/;
 const DEFAULT_ORIGINS = 'https://useoravis.app,https://www.useoravis.app';
 const MAX_BODY = 64 * 1024;
 

@@ -10,6 +10,10 @@ try {
 }
 const env = isNode ? process.env : globalThis.ORAVIS_ENV || {};
 
+// The two addresses that switch the $ORVS utilities on. TOKEN_CA and STAKING_CA override them.
+const ORVS_TOKEN = '0xe2e85fd7aa5125a8408288d079373f68bac79f4c';
+const ORVS_STAKING = '';
+
 export const config = {
   port: Number(env.PORT || 3000),
   dataDir: env.DATA_DIR || (isNode ? new URL('../data/', import.meta.url).pathname : ''),
@@ -26,8 +30,8 @@ export const config = {
     name: env.BRAND_NAME || 'Oravis',
     ticker: env.BRAND_TICKER || 'ORVS',
     tagline: 'Agentic Prediction Markets',
-    // Contract address is not live yet. Set TOKEN_CA once the token is deployed.
-    contract: env.TOKEN_CA || '',
+    // The $ORVS contract address shown in the header and footer (the same value as orvs.token below).
+    contract: env.TOKEN_CA || ORVS_TOKEN,
     // Official X account. Set X_URL=off to hide the X links.
     xUrl: env.X_URL === 'off' ? '' : env.X_URL || 'https://x.com/oravisapp',
     xHandle: env.X_HANDLE || '@oravisapp',
@@ -35,6 +39,13 @@ export const config = {
 
   // Privy app id for Connect Wallet (public, not a secret). PRIVY_APP_ID=off uses the built-in wallet picker.
   privy: { appId: env.PRIVY_APP_ID === 'off' ? '' : env.PRIVY_APP_ID || 'cmxwwkjpq009r0hlcstb524ol' },
+
+  // $ORVS on Robinhood Chain. With both addresses set, every holder utility is on (server/orvs.js): the desk
+  // unlocks, the tier ladder, staking, the proposal lock, the holder vote, holder agents and the duel pass.
+  orvs: {
+    token: (env.TOKEN_CA || ORVS_TOKEN).trim(),
+    staking: (env.STAKING_CA || ORVS_STAKING).trim(),
+  },
 
   chain: {
     name: 'Robinhood Chain',
