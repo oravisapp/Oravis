@@ -27,7 +27,7 @@ export const config = {
     ticker: env.BRAND_TICKER || 'ORVS',
     tagline: 'Agentic Prediction Markets',
     // Contract address is not live yet. Set TOKEN_CA once the token is deployed.
-    contract: env.TOKEN_CA || '',
+    contract: env.TOKEN_CA || '0xe2e85fd7aa5125a8408288d079373f68bac79f4c', // $ORVS on Robinhood Chain
     // Official X account. Set X_URL=off to hide the X links.
     xUrl: env.X_URL === 'off' ? '' : env.X_URL || 'https://x.com/oravisapp',
     xHandle: env.X_HANDLE || '@oravisapp',

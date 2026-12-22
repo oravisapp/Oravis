@@ -42,7 +42,7 @@ export default async function render(root, { isCurrent }) {
       tabs: `<span id="stkTabs">${seg([['ladder', 'Staking'], ['matrix', 'Tier Matrix'], ['routes', 'Earn Routes']], tab)}</span>`,
       actions: `<span class="tag warn">${icon('clock')} Coming soon</span><button class="icon-btn" type="button" data-act="refresh" aria-label="Refresh">${icon('refresh')}</button>`,
       below: `<div class="pc-below">
-        <span class="pc-chip">${icon('lock')}$${esc(state.status?.brand?.ticker || 'ORVS')}<b class="warn">CA: Coming soon</b></span>
+        ${state.status?.brand?.contract ? `<span class="pc-chip" data-copy="${esc(state.status.brand.contract)}" style="cursor:pointer" title="Copy contract address">${icon('lock')}$${esc(state.status?.brand?.ticker || 'ORVS')}<b class="mono">${esc(shortAddr(state.status.brand.contract))}</b>${icon('copy')}</span>` : `<span class="pc-chip">${icon('lock')}$${esc(state.status?.brand?.ticker || 'ORVS')}<b class="warn">CA: Coming soon</b></span>`}
         <span class="pc-chip">${icon('stake')}Staking contract<b class="warn">Not deployed</b></span>
         <span class="sp"></span>
         <a class="pc-chip" id="stkHead" href="${CHAIN.explorer}" target="_blank" rel="noopener"><span class="dot"></span><span>Block —</span></a>
@@ -83,7 +83,7 @@ export default async function render(root, { isCurrent }) {
     return stat('Your tier', t ? esc(t.name) : '—', mine ? `<span class="priv">${num(mine.total, 0)} pts${mine.rank ? ` · rank #${num(mine.rank)} of ${num(mine.of)}` : ''}</span>` : 'Connect wallet to track')
       + stat('To next tier', t?.next ? `<span class="priv">${num(Math.max(0, t.next.min - mine.total))}</span> pts` : t ? 'Top tier' : first ? `${num(first.min)} pts` : '—', t?.next ? `to ${esc(t.next.name)}` : t ? 'Every perk unlocked' : first ? `${esc(first.name)} is the first tier` : '')
       + stat('Season wallets', s ? num(s.wallets) : '—', s ? `${compact(s.totalPoints)} pts issued · ${num(s.referrals)} referrals` : 'Loading season stats', { dot: true })
-      + stat('Staking', 'Coming soon', 'Token CA pending · no deposits', { cls: 'warn' });
+      + stat('Staking', 'Coming soon', state.status?.brand?.contract ? `$ORVS CA ${esc(shortAddr(state.status.brand.contract))}` : 'Token CA pending · no deposits', { cls: 'warn' });
   }
 
   const paintStats = () => { const el = $('.statgrid', root); if (el) el.innerHTML = statsHTML(); };
@@ -167,7 +167,7 @@ export default async function render(root, { isCurrent }) {
       </div>
       <div class="pc-quick">${['25%', '50%', '75%', 'Max'].map((q) => `<button class="btn sm" type="button" disabled>${q}</button>`).join('')}</div>
       <div>
-        <div class="kv"><span>Token contract</span><span class="warn">Coming soon</span></div>
+        <div class="kv"><span>Token contract</span>${state.status?.brand?.contract ? `<a class="mono" href="${CHAIN.explorer}/token/${esc(state.status.brand.contract)}" target="_blank" rel="noopener">${esc(shortAddr(state.status.brand.contract))}</a>` : '<span class="warn">Coming soon</span>'}</div>
         <div class="kv"><span>Staking contract</span><span class="warn">Not deployed</span></div>
         <div class="kv"><span>Network</span><span>${esc(CHAIN.name)} · ${CHAIN.id}</span></div>
         <div class="kv"><span>Network gas</span><span id="stkGas">${gwei(l.gasGwei)}</span></div>

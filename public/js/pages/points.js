@@ -193,7 +193,7 @@ export default async function render(root, { query, isCurrent }) {
     s.tiers.forEach((t, i) => { if (total !== null && total >= t.min) cur = i; });
     q('#ptLadder').innerHTML = `<div class="ch"><span class="ic">${icon('layers')}</span><h3>Rebate ladder</h3><span class="sp"></span><span class="tag">Up to ${s.tiers[s.tiers.length - 1].bps} bps</span></div>
       <div class="cb col pt-lad">${s.tiers.map((t, i) => `<div class="pt-li ${i === cur ? 'on' : ''}"><div class="grow"><b>${esc(t.name)}${i === cur ? ' <span class="tag acc">Active</span>' : ''}</b><small class="mono">${num(t.min)}+ pts</small></div><div class="r"><b class="mono">${t.bps ? `${t.bps} bps` : 'Standard'}</b><small class="mono">${t.boost.toFixed(2)}x</small></div></div>`).join('')}
-        <div class="notice pt-soon">${icon('clock')}<div>Fee rebates and any $ORVS token drop are <b>Coming soon</b>. There is no token yet; points are tracked from verified, signed actions now.</div></div>
+        <div class="notice pt-soon">${icon('clock')}<div>Fee rebate payouts are <b>Coming soon</b>. Points are tracked from verified, signed actions now.</div></div>
       </div>`;
   };
   const paintSeason = () => {
