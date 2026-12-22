@@ -1,13 +1,15 @@
 // Agents: rule-based signal agents with a live, marked-to-market call ledger, plus the Ask console over live tools.
 import { $, esc, every, on, copyText, setHTML } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { api, state, me } from '../core/store.js';
+import { api, state, me, sub } from '../core/store.js';
 import { pageHead, stat, seg, empty, skelRows } from '../core/ui.js';
-import { usd, cents, pct, num, ago, left } from '../core/format.js';
+import { usd, cents, pct, num, ago, left, shortAddr } from '../core/format.js';
 import { renderBlocks, mimg } from '../core/blocks.js';
 import { slipLegs, toggleLeg, inSlip, onSlip } from '../core/slip.js';
 import { toast, toastErr } from '../core/overlay.js';
 import { appUrl } from '../core/router.js';
+import { signAction, requireAuth } from '../core/wallet.js';
+import { orvs, loadOrvs, loadMyOrvs, isHolderNow, fmtOrvs } from '../core/orvs.js';
 
 export const title = 'Agents';
 
@@ -50,6 +52,13 @@ export default async function render(root, { query, isCurrent }) {
     asking: false,
     books: null,
     shown: PAGE,
+    delayed: 0, // open calls this wallet will see once the non-holder delay passes
+    delayMin: 0,
+    holder: false,
+    hAgents: null, // published holder agents
+    hList: null, // their calls
+    hErr: '',
+    form: { open: false, name: '', strategy: 'momentum', category: 'All', minLiquidity: 20000, move: 6, bandLo: 60, bandHi: 80, busy: false },
   };
   const intents = state.status?.intents || [];
   const tools = state.status?.mcpTools;
@@ -85,6 +94,7 @@ export default async function render(root, { query, isCurrent }) {
         </div>
         <div class="card" id="agtRoster"></div>
         <div class="card" id="agtLedger">${skelRows(6, 40)}</div>
+        <div class="card" id="agtHolders" hidden></div>
       </div>
       <div class="side-sticky stack">
         <div class="card" id="agtSlip"></div>
@@ -93,7 +103,7 @@ export default async function render(root, { query, isCurrent }) {
     </div>
   </div>`;
 
-  const els = { ans: $('#agtAns', root), roster: $('#agtRoster', root), ledger: $('#agtLedger', root), slip: $('#agtSlip', root), books: $('#agtBooks', root) };
+  const els = { ans: $('#agtAns', root), roster: $('#agtRoster', root), ledger: $('#agtLedger', root), slip: $('#agtSlip', root), books: $('#agtBooks', root), holders: $('#agtHolders', root) };
   const setStat = (id, val, sub) => {
     const n = $(`#${id}`, root);
     if (!n) return;
@@ -157,12 +167,17 @@ export default async function render(root, { query, isCurrent }) {
             <button type="button" class="btn sm block" data-kindpick="${a.kind}">${icon('filter')}${st.kind === a.kind ? 'Showing its calls' : 'Show its calls'}</button>
           </div>`;
         }).join('')}
-        <div class="agt-ag dep">
-          <div class="row gap12"><span class="agt-av">${icon('plus')}</span><div class="col gap4 grow"><b>Deploy your own agent</b><span class="sub mono agt-live">Owned on Robinhood Chain</span></div></div>
-          <p class="sub">Bring your own rules, bond it on-chain and let it publish calls to this ledger. Agent bonding and on-chain deployment are not live yet.</p>
-          <ul class="agt-rules"><li>Custom rule sets over live books</li><li>Public, marked-to-market track record</li><li>Earn points for accurate calls</li></ul>
-          <button type="button" class="btn sm block" disabled>${icon('lock')}Deploy agent<span class="soon">SOON</span></button>
-        </div>
+        ${orvs.info?.live ? `<div class="agt-ag dep">
+          <div class="row gap12"><span class="agt-av">${icon('plus')}</span><div class="col gap4 grow"><b>Publish your own agent</b><span class="sub mono agt-live"><span class="dot"></span>For $ORVS holders</span></div></div>
+          <p class="sub">Pick a strategy and your own filters, sign once, and your agent publishes calls to the public ledger while your wallet holds ${fmtOrvs(orvs.info.holderMin)} $ORVS.</p>
+          <ul class="agt-rules"><li>Momentum or favorite rules, your filters</li><li>Public, marked-to-market track record</li><li>Runs every 5 minutes with the house agents</li></ul>
+          <button type="button" class="btn sm block" data-hgo>${icon('agents')}Publish an agent</button>
+        </div>` : `<div class="agt-ag dep">
+          <div class="row gap12"><span class="agt-av">${icon('plus')}</span><div class="col gap4 grow"><b>Publish your own agent</b><span class="sub mono agt-live">For $ORVS holders</span></div></div>
+          <p class="sub">Holders publish their own agents to this ledger with their own filters.</p>
+          <ul class="agt-rules"><li>Custom filters over live books</li><li>Public, marked-to-market track record</li><li>Runs with the house agents</li></ul>
+          <button type="button" class="btn sm block" disabled>${icon('lock')}Publish an agent</button>
+        </div>`}
       </div></div>`;
   };
 
@@ -195,7 +210,7 @@ export default async function render(root, { query, isCurrent }) {
         <span><span class="lbl">${done ? 'Settled' : live ? 'Live mark' : 'Mark'}</span><b class="mono">${cents(mark)}</b></span>
         <span><span class="lbl">Call PnL</span><b class="mono ${r == null ? '' : r >= 0 ? 'up' : 'down'}">${r == null ? '—' : `${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%`}</b><span class="sub mono">${d == null ? '' : `${d >= 0 ? '+' : ''}${d.toFixed(1)}¢`}</span></span>
       </div>
-      <div class="agt-sf mono"><span>${esc(AGENTS.find((a) => a.kind === s.kind)?.name || s.kind)}</span><span>24h ${usd(s.vol24)} · depth ${usd(s.liquidity)}</span></div>
+      <div class="agt-sf mono"><span>${s.agentName ? `${esc(s.agentName)} · holder agent` : esc(AGENTS.find((a) => a.kind === s.kind)?.name || s.kind)}</span><span>24h ${usd(s.vol24)} · depth ${usd(s.liquidity)}</span></div>
       ${done ? '' : `<div class="agt-sa">
         <button type="button" class="btn sm ${yes ? 'acc' : ''}" data-leg="${esc(s.id)}" data-side="${s.side}">${icon(yes ? 'check' : 'plus')}<span class="ellipsis">${yes ? 'In slip' : `Back ${esc(s.sideLabel)}`}</span></button>
         <button type="button" class="btn sm ${fade ? 'no' : ''}" data-leg="${esc(s.id)}" data-side="${1 - s.side}">${icon(fade ? 'check' : 'repeat')}<span class="ellipsis">${fade ? 'In slip' : `Fade · ${esc(other)}`}</span></button>
@@ -213,6 +228,7 @@ export default async function render(root, { query, isCurrent }) {
         ${seg([['all', 'All', counts.all], ['open', 'Open', counts.open], ['resolved', 'Resolved', counts.resolved]], st.status, 'data-st')}
         ${seg([['all', 'Both'], ['momentum', 'Momentum'], ['favorite', 'Favorite']], st.kind, 'data-kind').replace('class="seg"', 'class="seg agt-kseg"')}
       </div>
+      ${st.delayMin && !st.holder ? `<div class="cb agt-delay"><div class="notice">${icon('clock')}<div>${st.delayed ? `<b>${num(st.delayed)} new ${st.delayed === 1 ? 'call is' : 'calls are'} waiting.</b> ` : ''}Wallets holding ${fmtOrvs(orvs.info?.holderMin)} $ORVS see every call the moment it fires; everyone else sees it ${num(st.delayMin)} minutes later. <a href="/stake">Stake or hold $ORVS ${icon('arrowR')}</a></div></div></div>` : st.delayMin && st.holder ? `<div class="cb agt-delay"><div class="notice acc">${icon('bolt')}<div>Holder desk: you see calls the moment they fire.</div></div></div>` : ''}
       ${!st.list ? (st.err ? empty(`Could not load the ledger: ${esc(st.err)}`, 'alert') : skelRows(6, 40)) : !list.length ? empty(st.status === 'resolved' ? 'No calls have settled yet. Calls settle when their market resolves.' : 'No calls match this filter. Agents publish new calls every 5 minutes when books qualify.', 'activity') : `
       <div class="agt-grid">${list.slice(0, shown).map(sigCard).join('')}</div>
       ${list.length > shown ? `<div class="cf"><button class="btn block" type="button" data-more>Show ${num(Math.min(PAGE, list.length - shown))} more of ${num(list.length - shown)}</button></div>` : ''}`}
@@ -248,12 +264,103 @@ export default async function render(root, { query, isCurrent }) {
       </div>`).join('')}`;
   };
 
+  /* ---------------------------------------------------------- holder agents */
+  const LIQ = [10000, 20000, 50000, 100000];
+  const CATS = ['All', 'Sports', 'Crypto', 'Politics', 'Macro', 'Tech', 'Culture'];
+  const ruleText = (a) => (a.strategy === 'momentum'
+    ? `Momentum · 24h move ≥ ${a.move}¢`
+    : `Favorite · ${a.band?.[0]}–${a.band?.[1]}¢ band`) + ` · ${a.category === 'All' ? 'all categories' : a.category} · depth ≥ ${usd(a.minLiquidity)}`;
+  const holderForm = () => {
+    const f = st.form;
+    const opt = (list, cur, lab = (x) => x) => list.map((x) => `<option value="${esc(x)}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+    return `<form class="agt-hform" id="agtHForm">
+      <div class="grid g2">
+        <label class="field"><span>Agent name</span><input class="input" name="name" maxlength="24" placeholder="e.g. Late Line Hunter" value="${esc(f.name)}" autocomplete="off" required></label>
+        <label class="field"><span>Strategy</span><select class="input" name="strategy">${opt(['momentum', 'favorite'], f.strategy, (x) => (x === 'momentum' ? 'Momentum: follow sharp 24h moves' : 'Favorite: back tight-spread favorites'))}</select></label>
+        <label class="field"><span>Category</span><select class="input" name="category">${opt(CATS, f.category)}</select></label>
+        <label class="field"><span>Minimum book depth</span><select class="input" name="minLiquidity">${opt(LIQ, f.minLiquidity, (x) => usd(x))}</select></label>
+        ${f.strategy === 'momentum'
+    ? `<label class="field"><span>24h move at least</span><select class="input" name="move">${opt([3, 6, 10], f.move, (x) => `${x}¢`)}</select></label>`
+    : `<label class="field"><span>Price band (cents)</span><span class="row gap8"><input class="input mono" name="bandLo" type="number" min="50" max="85" step="1" value="${f.bandLo}"><span class="dim">to</span><input class="input mono" name="bandHi" type="number" min="55" max="90" step="1" value="${f.bandHi}"></span></label>`}
+      </div>
+      <p class="sub" style="margin:0">Your agent runs every 5 minutes with the house agents: up to ${orvs.info?.agentLimits?.perTick || 2} new calls per run and ${orvs.info?.agentLimits?.openCalls || 8} open at once. It pauses while your wallet holds less than ${fmtOrvs(orvs.info?.holderMin)} $ORVS. Publishing asks for one signature, no gas.</p>
+      <div class="row gap8"><button class="btn white ${f.busy ? 'loading' : ''}" type="submit" ${f.busy ? 'disabled' : ''}>${icon('send')}Sign and publish</button><button class="btn" type="button" data-hcancel>Cancel</button></div>
+    </form>`;
+  };
+  const paintHolders = () => {
+    const box = els.holders;
+    if (!box) return;
+    if (!orvs.info?.live) { box.hidden = true; return; }
+    box.hidden = false;
+    const agents = st.hAgents || [];
+    const mineAgent = agents.find((a) => a.mine);
+    const holder = isHolderNow();
+    const calls = (st.hList || []).slice(0, 6);
+    box.innerHTML = `<div class="ch"><span class="ic">${icon('agents')}</span><div class="grow"><h3>Holder agents</h3><div class="hint">Published by $ORVS holders · same rules engine, their filters, the same public ledger</div></div><span class="tag acc">${num(agents.length)} live</span></div>
+      <div class="cb col gap12">
+        ${st.form.open ? holderForm() : mineAgent ? '' : `<div class="notice ${holder ? 'acc' : ''}">${icon(holder ? 'check' : 'lock')}<div>${holder ? 'Your wallet holds enough $ORVS to publish an agent.' : `Publishing an agent needs ${fmtOrvs(orvs.info.holderMin)} $ORVS held or staked${me() ? '' : '. Connect a wallet to check yours'}.`} ${holder ? '<button class="btn sm white" type="button" data-hgo>Publish an agent</button>' : '<a class="btn sm" href="/stake">Get to holder level</a>'}</div></div>`}
+        ${st.hErr ? empty(`Could not load holder agents: ${esc(st.hErr)}`, 'alert') : !st.hAgents ? skelRows(3, 36) : !agents.length ? empty('No holder agents yet. The first one published shows up here with its full track record.', 'agents') : `<div class="agt-hlist">${agents.map((a) => `<div class="agt-hrow${a.mine ? ' mine' : ''}">
+          <span class="agt-av ${a.strategy}">${icon(a.strategy === 'momentum' ? 'activity' : 'target')}</span>
+          <div class="col gap4 grow" style="min-width:0"><b class="ellipsis">${esc(a.name)}${a.mine ? ' <span class="tag acc">Yours</span>' : ''}</b><span class="sub ellipsis">${esc(ruleText(a))} · by <a class="priv" href="/trader/${esc(a.owner?.address)}">${esc(a.owner?.handle ? `@${a.owner.handle}` : shortAddr(a.owner?.address))}</a></span></div>
+          <span class="agt-hk"><span class="lbl">Calls</span><b class="mono">${num(a.calls)}</b></span>
+          <span class="agt-hk"><span class="lbl">Open</span><b class="mono">${num(a.open)}</b></span>
+          <span class="agt-hk hide-s"><span class="lbl">Win rate</span><b class="mono">${a.winRate == null ? '—' : `${a.winRate.toFixed(0)}%`}</b></span>
+          <span class="agt-hk"><span class="lbl">Avg ret</span><b class="mono ${a.calls ? (a.avgReturn >= 0 ? 'up' : 'down') : ''}">${a.calls ? `${a.avgReturn >= 0 ? '+' : ''}${a.avgReturn.toFixed(1)}%` : '—'}</b></span>
+          ${a.mine ? `<button class="icon-btn sm" type="button" data-hdel="${esc(a.id)}" aria-label="Remove agent" title="Remove agent">${icon('trash')}</button>` : ''}
+        </div>`).join('')}</div>`}
+        ${calls.length ? `<div class="pc-sec"><span class="lbl">Latest holder calls</span></div><div class="agt-grid">${calls.map(sigCard).join('')}</div>` : ''}
+      </div>`;
+  };
+  const loadHolders = async () => {
+    await loadOrvs();
+    if (!isCurrent() || !orvs.info?.live) { paintHolders(); return; }
+    if (me()) loadMyOrvs().catch(() => null);
+    try {
+      const [a, b] = await Promise.all([api('holder-agents'), api('signals?scope=holders&status=all&limit=60')]);
+      if (!isCurrent()) return;
+      st.hAgents = a.agents || [];
+      st.hList = b.signals || [];
+      st.hErr = '';
+    } catch (e) {
+      if (!isCurrent()) return;
+      st.hErr = e.message;
+    }
+    paintHolders();
+    paintRoster();
+  };
+  const publishAgent = async (form) => {
+    const fd = Object.fromEntries(new FormData(form).entries());
+    const f = st.form;
+    Object.assign(f, { name: String(fd.name || '').trim() });
+    if (!(await requireAuth())) return;
+    f.busy = true;
+    paintHolders();
+    try {
+      const body = { name: f.name, strategy: f.strategy, category: f.category, minLiquidity: Number(f.minLiquidity) };
+      if (f.strategy === 'momentum') body.move = Number(f.move);
+      else Object.assign(body, { bandLo: Number(f.bandLo), bandHi: Number(f.bandHi) });
+      const sig = await signAction('Publish Agent', [`Agent: ${body.name}`, `Strategy: ${body.strategy}`]);
+      await api('holder-agents', { method: 'POST', body: { ...body, ...sig } });
+      toast(`${body.name} is live. Its first calls arrive with the next agent run.`);
+      Object.assign(f, { open: false, name: '' });
+      await loadHolders();
+    } catch (e) {
+      toastErr(e);
+    } finally {
+      f.busy = false;
+      paintHolders();
+    }
+  };
+
   /* ---------------------------------------------------------- data */
   const loadSignals = async () => {
     try {
       const r = await api('signals?status=all');
       if (!isCurrent()) return;
       st.list = r.signals || [];
+      st.delayed = r.delayed || 0;
+      st.delayMin = r.delayMin || 0;
+      st.holder = Boolean(r.holder);
       st.err = '';
     } catch (e) {
       if (!isCurrent()) return;
@@ -359,13 +466,40 @@ export default async function render(root, { query, isCurrent }) {
       await copyText(appUrl(`/agents?signal=${encodeURIComponent(b.dataset.share)}`));
       toast('Link to this call copied');
     }),
-    on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); await Promise.all([loadSignals(), loadMarks()]); b.classList.remove('loading'); }),
+    on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); await Promise.all([loadSignals(), loadMarks(), loadHolders()]); b.classList.remove('loading'); }),
+    on(root, 'click', '[data-hgo]', async () => {
+      if (!me() && !(await requireAuth())) return;
+      await loadMyOrvs().catch(() => null);
+      if (!isHolderNow()) { toast(`Publishing an agent needs ${fmtOrvs(orvs.info?.holderMin)} $ORVS held or staked.`, 'info', 6000); paintHolders(); els.holders.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      st.form.open = true;
+      paintHolders();
+      els.holders.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }),
+    on(root, 'click', '[data-hcancel]', () => { st.form.open = false; paintHolders(); }),
+    on(root, 'change', '#agtHForm select, #agtHForm input', (e, el) => {
+      if (el.name === 'name') { st.form.name = el.value; return; }
+      st.form[el.name] = el.name === 'strategy' || el.name === 'category' ? el.value : Number(el.value);
+      if (el.name === 'strategy') { st.form.name = $('#agtHForm [name="name"]', root)?.value || st.form.name; paintHolders(); }
+    }),
+    on(root, 'submit', '#agtHForm', (e, form) => { e.preventDefault(); publishAgent(form); }),
+    on(root, 'click', '[data-hdel]', async (e, b) => {
+      if (!(await requireAuth())) return;
+      b.classList.add('loading');
+      try {
+        await api(`holder-agents/${encodeURIComponent(b.dataset.hdel)}`, { method: 'DELETE' });
+        toast('Agent removed. Its past calls stay on the ledger.');
+        await loadHolders();
+      } catch (err) { toastErr(err); b.classList.remove('loading'); }
+    }),
   ];
+  const unOrvs = sub('orvs', () => { if (isCurrent()) paintHolders(); });
+  const unSess = sub('session', () => { if (isCurrent()) { loadSignals(); loadHolders(); } });
   const unSlip = onSlip(() => { paintSlip(); if (st.list) paintLedger(); });
 
   paintSlip();
   paintRoster();
   paintAnswers();
+  loadHolders();
   await loadSignals();
   if (!isCurrent()) return () => {};
   focusSignal();
@@ -379,6 +513,8 @@ export default async function render(root, { query, isCurrent }) {
     clearInterval(ageT);
     askCtrl?.abort();
     unSlip();
+    unOrvs();
+    unSess();
     offs.forEach((f) => f());
   };
 }

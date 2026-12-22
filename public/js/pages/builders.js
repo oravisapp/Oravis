@@ -8,6 +8,7 @@ import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast, toastErr } from '../core/overlay.js';
 import { num, usd, cents, ago, left, dateUTC, shortAddr } from '../core/format.js';
 import { appUrl } from '../core/router.js';
+import { loadOrvs, loadMyOrvs, checkOrvs, orvsLine } from '../core/orvs.js';
 
 export const title = 'Builder Codes';
 
@@ -151,6 +152,7 @@ export default async function render(root, { query, isCurrent }) {
         <div class="bd-fees">${FEES.map((f) => `<button type="button" class="${f === st.fee ? 'on' : ''}" data-fee="${f}">${f} bps</button>`).join('')}<input class="input mono" name="fee" type="number" min="0" max="50" step="1" value="${st.fee}" aria-label="Custom fee in bps"></div></div>
       <div class="field"><label for="bdRec">Fee recipient wallet <small>Defaults to your wallet</small></label><input class="input mono" id="bdRec" name="recipient" maxlength="42" placeholder="0x…" value="${esc(vals.recipient)}" spellcheck="false"></div>
       <div class="field"><label for="bdUrl">X handle or partner URL <small>Optional · max 256</small></label><input class="input" id="bdUrl" name="url" maxlength="256" placeholder="https://x.com/yourhandle" value="${esc(vals.url)}"></div>
+      ${orvsLine('lock', 'Registering a builder code')}
       <button class="btn ${signed ? 'primary' : 'white'} block lg" type="submit">${icon(signed ? 'key' : 'wallet')}${signed ? 'Sign &amp; register builder code' : 'Connect wallet to register'}</button>
       <p class="sub bd-note">${icon('info')}<span>One code per wallet, +150 season points. Links and clicks are tracked now; fees route on-chain once the builder router contract ships (<b class="warn">Coming soon</b>).</span></p>
     </div>`;
@@ -312,6 +314,7 @@ export default async function render(root, { query, isCurrent }) {
     const btn = $('button[type=submit]', regForm);
     btn.classList.add('loading');
     try {
+      if (!(await checkOrvs('lock', 'Registering a builder code'))) return;
       const { message, signature } = await signAction('Builder Code', [`Code: ${code}`, `Fee: ${fee} bps`]);
       await api('builders', { method: 'POST', body: { code, feeBps: fee, recipient, url, message, signature } });
       toast(`Builder code ${code} registered: +150 pts`);
@@ -366,7 +369,8 @@ export default async function render(root, { query, isCurrent }) {
       paintBuilderSelect();
     }
   };
-  offs.push(sub('session', onAuth), sub('wallet', onAuth));
+  offs.push(sub('session', onAuth), sub('wallet', onAuth), sub('orvs', () => isCurrent() && paintReg()));
+  loadOrvs().then(() => loadMyOrvs()).catch(() => null);
 
   paintReg();
   showMode();

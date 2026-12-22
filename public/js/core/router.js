@@ -22,6 +22,7 @@ const ROUTES = [
   ['/leaderboard', 'leaderboard'],
   ['/makers', 'makers'],
   ['/points', 'points'],
+  ['/vote', 'vote'],
   ['/create', 'create'],
   ['/mcp', 'mcp'],
   ['/developers', 'developers'],

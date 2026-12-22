@@ -19,7 +19,7 @@ import express, { Res, makeReq } from '../standalone/shims/express.js';
 import { social, settleDuels, reweighVotes } from '../server/social.js';
 import { generateSignals, generateHolderSignals, activeAgentOwners, markSignals, listSignals } from '../server/signals.js';
 import { sessionFrom } from '../server/auth.js';
-import { isHolder } from '../server/orvs.js';
+import { isHolder, orvsLive, overLimit, API_LIMITS } from '../server/orvs.js';
 import { getTopMarkets, buildBoards } from '../server/polymarket.js';
 import { db, lc } from '../server/store.js';
 import { pendingNonce, restoreNonce } from '../server/auth.js';
@@ -41,6 +41,17 @@ const decode = (v) => JSON.parse(String(v).startsWith('gz:') ? zlib.gunzipSync(B
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
 const app = express();
+// Requests from outside the site: API_LIMITS.anon a minute per IP, API_LIMITS.holder for a signed-in $ORVS holder.
+app.use('/api', async (req, res, next) => {
+  if (!orvsLive() || req.get('x-oravis-site') === '1') return next();
+  const addr = sessionFrom(req)?.address;
+  const holder = addr ? await isHolder(addr) : false;
+  const max = holder ? API_LIMITS.holder : API_LIMITS.anon;
+  if (overLimit(`api:${holder ? addr : req.get('cf-connecting-ip') || 'unknown'}`, max)) {
+    return res.status(429).json({ error: `Rate limit: ${max} requests a minute.${holder ? '' : ` Sign in with a wallet holding $ORVS for ${API_LIMITS.holder}.`}` });
+  }
+  return next();
+});
 app.get('/api/v1/signals', async (req, res) => {
   const viewer = sessionFrom(req)?.address;
   res.json(listSignals(req.query, { holder: viewer ? await isHolder(viewer) : false }));

@@ -12,7 +12,7 @@ const env = isNode ? process.env : globalThis.ORAVIS_ENV || {};
 
 // The two addresses that switch the $ORVS utilities on. TOKEN_CA and STAKING_CA override them.
 const ORVS_TOKEN = '0xe2e85fd7aa5125a8408288d079373f68bac79f4c';
-const ORVS_STAKING = '';
+const ORVS_STAKING = '0x44d4e2a5713f505b6466ebd1a99593f53b7ff3e9';
 
 export const config = {
   port: Number(env.PORT || 3000),

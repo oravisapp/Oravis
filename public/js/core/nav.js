@@ -1,7 +1,7 @@
 // Navigation map shared by the header, the More menu, the mobile menu and the search palette.
 export const CORE = [
   { href: '/feed', label: 'Feeds', icon: 'feed', desc: 'Signed posts from verified wallets' },
-  { href: '/stake', label: 'Stake', icon: 'stake', desc: 'Season staking tiers' },
+  { href: '/stake', label: 'Stake', icon: 'stake', desc: 'Stake $ORVS · tiers & unlocks' },
   { href: '/markets', label: 'Markets', icon: 'markets', desc: 'Live outcome books' },
   { href: '/agents', label: 'Agents', icon: 'agents', desc: 'Autonomous signal agents' },
   { href: '/vault', label: 'Vault', icon: 'vault', desc: 'Liquidity vault' },
@@ -26,6 +26,7 @@ export const ECO = [
   { href: '/leaderboard', label: 'Leaderboard', icon: 'podium', desc: 'Ranked outcome PnL & whale tape' },
   { href: '/makers', label: 'Maker Arena', icon: 'bank', desc: 'Competing quote engines for slips' },
   { href: '/points', label: 'Season 1 Points', icon: 'medal', desc: 'Tiers, rebates & referrals' },
+  { href: '/vote', label: 'Holder Vote', icon: 'vote', desc: '$ORVS holders pick what ships next' },
   { href: '/create', label: 'Builder Studio', icon: 'plusSquare', desc: 'Propose markets · community votes' },
   { href: '/mcp', label: 'MCP Server', icon: 'terminal', desc: 'Streamable MCP for AI agents' },
   { href: '/developers', label: 'Developers', icon: 'hexagon', desc: 'REST, SSE & MCP reference' },

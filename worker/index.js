@@ -68,6 +68,8 @@ export default {
     // The sign-in message names the site the visitor is on, not this Worker's own host.
     const headers = new Headers(request.headers);
     headers.set('x-forwarded-host', hostOf(origin) || hostOf(env.PUBLIC_URL) || 'useoravis.app');
+    // Calls from the site's own pages are not rate limited; anything else (scripts, bots) is, in the hub.
+    headers.set('x-oravis-site', origin ? '1' : '0');
 
     let res;
     try {

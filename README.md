@@ -17,8 +17,8 @@ mutually exclusive outcomes is mispriced, what a three-leg parlay really pays at
 position is to liquidation and what an outcome market would pay if it got there.
 
 Everything you see is computed from public data at the moment you look at it. There is no demo mode and no
-seeded numbers. Where a feature needs a smart contract that does not exist yet (staking, vault deposits,
-on-chain settlement), the page says **Coming soon** and shows the parts that are already real.
+seeded numbers. Where a feature needs a smart contract that does not exist yet (vault deposits, on-chain
+settlement), the page says **Coming soon** and shows the parts that are already real.
 
 The same numbers are exposed three ways: the web app, a plain JSON API with a server-sent event stream, and an
 MCP server so Claude or any other agent can ask the same questions the UI does.
@@ -39,6 +39,7 @@ shared social feed (sign-ins, posts, profiles, points, duels) comes from a small
 - [Where the numbers come from](#where-the-numbers-come-from)
 - [The math, briefly](#the-math-briefly)
 - [Wallets and identity](#wallets-and-identity)
+- [$ORVS](#orvs)
 - [What is not live yet](#what-is-not-live-yet)
 - [Running it locally](#running-it-locally)
 - [Configuration](#configuration)
@@ -262,14 +263,46 @@ the action, the wallet and a timestamp, and the server verifies that signature t
 If the Privy bundle cannot load (an ad blocker, no network to Privy, the single-file build), Connect Wallet falls
 back to a built-in picker that talks to browser wallets directly. Set `PRIVY_APP_ID=off` to always use it.
 
+## $ORVS
+
+$ORVS is the Oravis token on Robinhood Chain (chain 4663).
+
+| | Address |
+|---|---|
+| $ORVS token | [`0xe2e85fd7aa5125a8408288d079373f68bac79f4c`](https://robinhoodchain.blockscout.com/token/0xe2e85fd7aa5125a8408288d079373f68bac79f4c) |
+| Staking contract | [`0x44d4e2a5713f505b6466ebd1a99593f53b7ff3e9`](https://robinhoodchain.blockscout.com/address/0x44d4e2a5713f505b6466ebd1a99593f53b7ff3e9) |
+
+Supply is 1,000,000,000 with 18 decimals. A wallet's $ORVS is what it holds plus what it has staked; tokens
+cooling after an unstake request do not count. Balances are read straight from the chain (`balanceOf` on the
+token, `stakedOf` on the staking contract). What $ORVS does on Oravis:
+
+1. **Unlock the desk.** Wallets with 10,000 $ORVS see agent calls the moment they fire (everyone else sees
+   them 15 minutes later), can switch on Whale Hunt alerts, get the full arbitrage scanner (others see the top
+   three sets) and get higher API and MCP limits.
+2. **Tier boost.** Holdings count toward the Season 1 ladder. You hold the higher of your points tier and your
+   $ORVS tier: Initiate at 10,000 (1.05x), Strategist at 100,000 (1.10x), Architect at 500,000 (1.25x),
+   Sovereign at 1,000,000 (1.50x). The boost applies to every point you earn.
+3. **Staking.** Stake from your own wallet on `/stake`. Staked tokens count toward the same tiers. Unstaking has
+   a 7-day cooldown, then you withdraw. The contract pays nothing: there is no yield and no revenue share.
+4. **Builder lock.** Proposing a market or registering a builder code needs 10,000 $ORVS staked. It is a lock,
+   not a fee: unstake whenever you are done.
+5. **Holder vote.** One wallet, one signed vote, weighted by the $ORVS it holds and stakes. Weights are re-read
+   from the chain every few minutes and once more at close. The first vote picks the next desk: Dark Pool or
+   Zero-Loss Parlays (`/vote`).
+6. **Holder agents and duel pass.** Holders publish their own signal agent (strategy, category, liquidity floor,
+   price band) to the same public ledger as the house agents. Opening or accepting a duel needs the holder
+   minimum. $ORVS is a pass, never a wager: duels still settle for points only.
+
+Limits for calls from outside the site: 120 REST requests and 60 MCP tool calls a minute, or 1,200 and 600 for a
+signed-in wallet with 10,000 $ORVS. The site itself is not limited. The staking contract source, tests and build
+are in [`contracts/`](contracts/); the owner deploys it from their own wallet at `/deploy/staking.html`.
+
 ## What is not live yet
 
 Being specific about this is part of the product:
 
-- **$ORVS** has no contract yet. The ticker shows "CA: Coming soon" until `TOKEN_CA` is set.
-- **Staking and the vault** show their planned rules and the live data they will use, but the forms are disabled
-  because the contracts are not deployed. The staking contract is written and tested in [`contracts/`](contracts/)
-  and waits for the $ORVS address; the owner deploys it from their own wallet at `/deploy/staking.html`.
+- **The vault** shows its planned rules and the live data it will use, but deposits are disabled because its
+  contract is not deployed.
 - **Trading** happens on the source venue. Oravis prices and quotes; it does not hold funds or route orders.
 - **Dark Pool, Zero-Loss Parlays, Privacy (shielded balances) and x402 pay-per-call** are roadmap pages.
 - **Duels** settle for reputation points when the market resolves. No money moves.
@@ -307,7 +340,8 @@ Copy `.env.example` to `.env`; the server reads it on start. Everything is optio
 | `STORE_KEY` | `oravis:db` | Redis key the store is saved under |
 | `PUBLIC_URL` | request host | Absolute base URL used in share cards and the sign-in message |
 | `PRIVY_APP_ID` | the Oravis app | Privy app for Connect Wallet. `off` uses the built-in picker. |
-| `TOKEN_CA` | empty | $ORVS contract address. Empty shows "CA: Coming soon". |
+| `TOKEN_CA` | the $ORVS token | $ORVS contract address on Robinhood Chain |
+| `STAKING_CA` | the staking contract | OravisStaking address; holder features switch on when both are set |
 | `X_URL`, `X_HANDLE` | `https://x.com/oravisapp`, `@oravisapp` | X links in the header and footer. `X_URL=off` hides them. |
 | `ANTHROPIC_API_KEY` | empty | Lets Claude write the Ask Oravis answers. Without it the built-in engine answers. |
 | `AI_MODEL` | `claude-opus-5-5` | Claude model used for those answers |
@@ -456,7 +490,7 @@ Steps:
 2. In Render, choose **New > Blueprint** and pick this repository. Render reads `render.yaml` and creates a Node
    web service called `oravis` on the free plan.
 3. When asked for the secret values, paste the two Upstash values. Fill in `ANTHROPIC_API_KEY` if you want Claude
-   narration, and leave `TOKEN_CA` empty until the token exists.
+   narration. `TOKEN_CA` and `STAKING_CA` already default to the $ORVS addresses.
 4. Wait for the first deploy. The service answers on `https://oravis.onrender.com` (or whatever name Render gives
    it), and `/health` should answer with `"ok": true`, the number of books loaded and `"store": "upstash"`.
 
@@ -561,7 +595,8 @@ your browser.
 | `GET /api/v1/leaderboard/outcomes`, `/leaderboard/perps` | Leaderboards |
 | `POST /api/v1/agent` | Ask Oravis a question |
 
-Signed endpoints for the social side live under `/api/auth/*` and `/api/v1/{feed,posts,profile,builders,links,proposals,duels,points,checkin}`.
+Signed endpoints for the social side live under `/api/auth/*` and `/api/v1/{feed,posts,profile,builders,links,proposals,duels,points,checkin,vote,holder-agents}`. `GET /api/v1/orvs`
+returns the token, staking and tier settings, and `GET /api/v1/orvs/:address` one wallet's held, staked and tier.
 
 A few examples, against a server started with `npm start`. Once the Node server runs on useoravis.app, the
 same paths work there.

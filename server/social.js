@@ -6,7 +6,7 @@ import { issueNonce, verifySignIn, sessionFrom, requireSession, verifyAction } f
 import { award, pointsFor, standingsList, seasonStats, bindReferral, referralCode, TIERS, RULES } from './points.js';
 import { pm, getMarketRemote } from './polymarket.js';
 import { isAddress, logger } from './util.js';
-import { orvsLive, orvsInfo, holdings, refreshHoldings, requireHolder, requireLock, POLL, AGENT_LIMITS } from './orvs.js';
+import { orvsLive, orvsInfo, holdings, overLimit, refreshHoldings, requireHolder, requireLock, POLL, AGENT_LIMITS } from './orvs.js';
 
 export const social = express.Router();
 const log = logger('social');
@@ -484,7 +484,9 @@ social.get('/v1/orvs', wrap(async (req, res) => {
 social.get('/v1/orvs/:address', wrap(async (req, res) => {
   if (!isAddress(req.params.address)) throw fail('invalid address');
   if (!orvsLive()) return res.json({ live: false });
-  const h = await holdings(req.params.address).catch((e) => { throw fail(`Could not read $ORVS from Robinhood Chain: ${e.message}`, 503); });
+  // ?fresh=1 skips the cache (the Stake page asks for it right after a transaction), a few times a minute per wallet.
+  const fresh = req.query.fresh === '1' && !overLimit(`fresh:${String(req.params.address).toLowerCase()}`, 6);
+  const h = await holdings(req.params.address, { fresh }).catch((e) => { throw fail(`Could not read $ORVS from Robinhood Chain: ${e.message}`, 503); });
   const agent = db.orvs.agents.find((a) => a.owner === h.address && !a.removed);
   const ballot = db.orvs.ballots[POLL.id]?.[h.address];
   res.json({ live: true, ...h, agent: agent ? agent.id : null, vote: ballot ? ballot.choice : null });

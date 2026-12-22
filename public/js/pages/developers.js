@@ -8,6 +8,7 @@ import { CHAIN } from '../core/wallet.js';
 import { toast } from '../core/overlay.js';
 import { num, gwei, usd } from '../core/format.js';
 import { apiOrigin, apiIsLocal, HASH } from '../core/router.js';
+import { loadOrvs, fmtOrvs } from '../core/orvs.js';
 
 export const title = 'Developers';
 
@@ -203,6 +204,7 @@ es.addEventListener('tick', (e) => {
         ${HASH ? (apiIsLocal()
           ? `<div class="notice acc">${icon('info')}<div>This site is static, so the API runs inside your browser and <b>Try it</b> answers from this page. There is no public API server yet. To give outside apps and AI agents these endpoints, run the Node server from the repository (<code class="inl">npm start</code>); the URLs below point at it.</div></div>`
           : `<div class="notice acc">${icon('info')}<div>This single-file copy runs the API inside your browser, so <b>Try it</b> answers from this page. Outside apps and AI agents reach the same endpoints on the deployed Node server, at the URLs below.</div></div>`) : ''}
+        <div id="devLimits"></div>
         <div class="dev-bases">
           ${[['GET', `${origin}/api/v1`, 'REST API', 'Markets, analytics, perps, chain'], ['SSE', `${origin}/api/v1/stream`, 'Server-Sent Events', '"tick" snapshot every 2s'], ['POST', `${origin}/mcp`, 'MCP server', 'Streamable HTTP JSON-RPC 2.0'], ['POST', CHAIN.rpc, 'Robinhood Chain JSON-RPC', `Chain ${CHAIN.id} · public RPC`]].map(([m, u, t, d]) => `<div class="dev-base">${mtag(m)}<div class="grow" style="min-width:0"><div class="row gap4" style="flex-wrap:wrap"><code class="dev-url">${esc(u)}</code><span class="sub mono">${esc(t)}</span></div><div class="sub">${esc(d)}</div></div><button class="btn xs" type="button" data-copy="${esc(u)}">${icon('copy')} Copy</button></div>`).join('')}
         </div>
@@ -464,6 +466,11 @@ await fetch('/api/v1/posts', {
     api('parlay?n=2').catch(() => null),
   ]);
   if (!isCurrent()) { stopSse(); io.disconnect(); offs.forEach((f) => f()); unTick(); return undefined; }
+  loadOrvs().then((i) => {
+    const el = $('#devLimits', root);
+    if (!el || !i.live) return;
+    el.innerHTML = `<div class="notice">${icon('bolt')}<div><b>Rate limits.</b> Calls from outside the site get ${i.apiLimits.anon} REST requests and ${i.mcpLimits.anon} MCP tool calls a minute. Wallets holding ${fmtOrvs(i.holderMin)} $ORVS (held or staked) get ${i.apiLimits.holder} and ${i.mcpLimits.holder}: sign in with the wallet and send the session token as <code class="inl">Authorization: Bearer</code>. A 429 answer says the limit was reached.</div></div>`;
+  });
   const b0 = boards?.boards?.find((b) => b.markets?.[0]?.tokens?.[0]);
   if (b0) { live.boardId = b0.id; live.eventId = b0.eventId || b0.markets[0].eventId || ''; live.token = b0.markets[0].tokens[0]; }
   live.whale = whales?.positions?.[0]?.address || '';

@@ -9,6 +9,7 @@ import { toast, toastErr } from '../core/overlay.js';
 import { setQuery, appUrl } from '../core/router.js';
 import { num, shortAddr, compact } from '../core/format.js';
 import { eventsHTML } from './profile.js';
+import { orvs, loadOrvs, fmtOrvs } from '../core/orvs.js';
 import { pl } from './feed.js';
 
 export const title = 'Season 1 Points';
@@ -80,11 +81,22 @@ export default async function render(root, { query, isCurrent }) {
       + stat('Referral boost', f ? `+${fmtPts(f.referral)} pts` : '—', f ? `${pl(f.referees, 'ref')} · ${esc(f.referralCode)}` : '+10% / +5%');
   };
 
-  const ladderHTML = (total) => {
+  // $ORVS amount (held + staked) that reaches each tier, or null while $ORVS is off. Tier 0 needs nothing.
+  const orvsMin = (i) => (orvs.info?.live && i > 0 ? orvs.info.tiers[i - 1]?.min ?? null : null);
+  // Index of the tier a wallet holds: the server's effective tier (points or $ORVS, whichever is higher).
+  const tierIdx = (f) => {
     const tiers = st.season?.tiers || [];
+    if (!f) return -1;
+    const i = tiers.findIndex((t) => t.name === f.tier?.name);
+    if (i >= 0) return i;
     let cur = 0;
-    tiers.forEach((t, i) => { if ((total ?? -1) >= t.min) cur = i; });
-    return tiers.map((t, i) => `<div class="pt-tl ${total !== null && i === cur ? 'on' : ''} ${total !== null && i < cur ? 'done' : ''}"><b>${esc(t.name)}</b><small class="mono">${compact(t.min)}+ · ${t.bps} bps</small></div>`).join('');
+    tiers.forEach((t, k) => { if (f.total >= t.min) cur = k; });
+    return cur;
+  };
+  const ladderHTML = (f) => {
+    const tiers = st.season?.tiers || [];
+    const cur = tierIdx(f);
+    return tiers.map((t, i) => `<div class="pt-tl ${f && i === cur ? 'on' : ''} ${f && i < cur ? 'done' : ''}"><b>${esc(t.name)}</b><small class="mono">${compact(t.min)}+${orvsMin(i) ? ` · ${compact(orvsMin(i))} $ORVS` : ''} · ${t.bps} bps</small></div>`).join('');
   };
 
   const paintDossier = () => {
@@ -112,10 +124,10 @@ export default async function render(root, { query, isCurrent }) {
           <div class="pt-tot-row">
             <div><span class="lbl">Total season allocation</span><div class="row pt-big"><span class="val xl">${fmtPts(f.total)}</span><span class="mono up pt-unit">pts</span></div>
               <div class="sub mono">${f.rank ? `Rank #${num(f.rank)} / ${num(f.of)}${topPct ? ` · top ${topPct < 1 ? topPct.toFixed(1) : Math.round(topPct)}%` : ''}` : 'Not ranked yet: earn any points to enter the standings'}</div></div>
-            <div class="pt-reb"><b class="mono">${t.bps} bps fee rebate · ${t.boost.toFixed(2)}x boost</b><span class="sub">${t.next ? `${num(Math.ceil(t.next.min - f.total))} pts to ${esc(t.next.name)}` : 'Top tier unlocked'}</span><span class="sub">Rebate payouts <span class="soon">SOON</span></span></div>
+            <div class="pt-reb"><b class="mono">${t.bps} bps fee rebate · ${t.boost.toFixed(2)}x boost</b><span class="sub">${t.via === 'orvs' ? `${esc(t.name)} through $ORVS · ${fmtOrvs(f.orvs?.total)} held + staked` : t.next ? `${num(Math.ceil(t.next.min - f.total))} pts to ${esc(t.next.name)}` : 'Top tier unlocked'}</span>${f.orvs && t.via !== 'orvs' ? `<span class="sub">$ORVS path: ${fmtOrvs(f.orvs.total)} held + staked</span>` : ''}<span class="sub">Rebate payouts <span class="soon">SOON</span></span></div>
           </div>
           <div class="bar thick pt-bar"><i style="width:${Math.max(1.5, overall).toFixed(1)}%"></i></div>
-          <div class="pt-ladder pt-ladder-row">${ladderHTML(f.total)}</div>
+          <div class="pt-ladder pt-ladder-row">${ladderHTML(f)}</div>
         </div>
         <div class="grid g3 pt-boxes">
           <div class="box"><span class="lbl">Signed actions</span><span class="val">+${fmtPts(f.base)} pts</span><span class="sub">Check-ins, posts, builders &amp; duels</span></div>
@@ -188,12 +200,10 @@ export default async function render(root, { query, isCurrent }) {
   const paintLadder = () => {
     const s = st.season;
     if (!s) return;
-    const total = st.focus ? st.focus.total : null;
-    let cur = -1;
-    s.tiers.forEach((t, i) => { if (total !== null && total >= t.min) cur = i; });
+    const cur = tierIdx(st.focus);
     q('#ptLadder').innerHTML = `<div class="ch"><span class="ic">${icon('layers')}</span><h3>Rebate ladder</h3><span class="sp"></span><span class="tag">Up to ${s.tiers[s.tiers.length - 1].bps} bps</span></div>
-      <div class="cb col pt-lad">${s.tiers.map((t, i) => `<div class="pt-li ${i === cur ? 'on' : ''}"><div class="grow"><b>${esc(t.name)}${i === cur ? ' <span class="tag acc">Active</span>' : ''}</b><small class="mono">${num(t.min)}+ pts</small></div><div class="r"><b class="mono">${t.bps ? `${t.bps} bps` : 'Standard'}</b><small class="mono">${t.boost.toFixed(2)}x</small></div></div>`).join('')}
-        <div class="notice pt-soon">${icon('clock')}<div>Fee rebates and any $ORVS token drop are <b>Coming soon</b>. There is no token yet; points are tracked from verified, signed actions now.</div></div>
+      <div class="cb col pt-lad">${s.tiers.map((t, i) => `<div class="pt-li ${i === cur ? 'on' : ''}"><div class="grow"><b>${esc(t.name)}${i === cur ? ' <span class="tag acc">Active</span>' : ''}</b><small class="mono">${num(t.min)}+ pts${orvsMin(i) ? ` or ${fmtOrvs(orvsMin(i))} $ORVS` : ''}</small></div><div class="r"><b class="mono">${t.bps ? `${t.bps} bps` : 'Standard'}</b><small class="mono">${t.boost.toFixed(2)}x</small></div></div>`).join('')}
+        ${orvs.info?.live ? `<div class="notice acc pt-soon">${icon('coins')}<div>Your tier is the higher of your points tier and your $ORVS tier. Tokens in your wallet and tokens <a href="/stake">staked</a> both count, and the boost multiplies every award.</div></div>` : `<div class="notice pt-soon">${icon('clock')}<div>Points are tracked from verified, signed actions. Fee rebate payouts are <b>Coming soon</b>.</div></div>`}
       </div>`;
   };
   const paintSeason = () => {
@@ -325,6 +335,7 @@ export default async function render(root, { query, isCurrent }) {
   offs.push(sub('wallet', onAuth), sub('session', onAuth));
 
   paintAll();
+  loadOrvs().then(() => { if (isCurrent()) paintAll(); });
   await Promise.all([loadSeason(), loadFocus()]);
   if (query.ref && isCurrent() && !st.focus?.referrer) setTimeout(() => q('form[data-bind] input')?.focus(), 200);
 

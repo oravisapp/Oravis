@@ -98,6 +98,7 @@ export default async function render(root, { path, isCurrent }) {
             <div><b>${esc(D.title)} is coming soon</b><p>Launch news is posted in Feeds by verified wallets. Follow along there and you will see it first.</p></div>
           </div>
           <a class="btn acc block" href="/feed">${icon('feed')} Notify me in Feeds</a>
+          ${k !== 'pv' ? `<a class="btn block" href="/vote">${icon('vote')} $ORVS holders: vote on what ships first</a>` : ''}
         </section>
         <section class="card">
           <div class="ch"><span class="pc-ic">${icon('list')}</span><div class="grow"><h3>Launch status</h3></div></div>

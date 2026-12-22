@@ -6,6 +6,9 @@ import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { usd, px, pct, mult, num, shortAddr, ago, chg, chgClass, clamp } from '../core/format.js';
 import { setQuery } from '../core/router.js';
 import { toast, toastErr } from '../core/overlay.js';
+import { orvs, loadOrvs, loadMyOrvs, orvsOn, isHolderNow, fmtOrvs } from '../core/orvs.js';
+
+const ALERT_KEY = 'oravis.whaleAlerts';
 
 export const title = 'Whale Hunt';
 
@@ -51,7 +54,7 @@ export default async function render(root, { query, isCurrent }) {
       icon: 'crosshair',
       title: 'Whale Hunt',
       tabs: seg(SORTS, st.sort, 'data-sort'),
-      actions: `<span class="live-pill hunt-live"><span class="dot"></span><span id="huntAge">5s</span></span><button class="icon-btn" type="button" data-refresh aria-label="Refresh">${icon('refresh')}</button>`,
+      actions: `<button class="btn sm hunt-alerts" type="button" data-alerts hidden></button><span class="live-pill hunt-live"><span class="dot"></span><span id="huntAge">5s</span></span><button class="icon-btn" type="button" data-refresh aria-label="Refresh">${icon('refresh')}</button>`,
       below: `<div class="hunt-filters">
           ${seg(COINS, st.coin, 'data-coin')}
           ${seg(TIERS, st.tier, 'data-tier')}
@@ -310,6 +313,7 @@ export default async function render(root, { query, isCurrent }) {
       const r = await api(`whales?${qs}`);
       if (!isCurrent()) return;
       st.list = r.positions || [];
+      checkAlerts(st.list);
       st.summary = r.summary;
       st.at = r.at;
       st.loaded = true;
@@ -386,6 +390,56 @@ export default async function render(root, { query, isCurrent }) {
     if (p && state.live?.perps?.[p.coin]) paintDetail();
   });
 
+  /* ---------------------------------------------------------- holder alerts */
+  // $ORVS holders can switch on alerts: a toast (and a browser notification when allowed) when a position crosses
+  // into the critical band (5% or less from liquidation) or a new $1M+ position appears in the current view.
+  let alertsOn = localStorage.getItem(ALERT_KEY) === '1';
+  let seen = null; // key -> position, from the previous poll
+  function paintAlertBtn() {
+    const b = $('[data-alerts]', root);
+    if (!b) return;
+    b.hidden = !orvsOn();
+    const live = alertsOn && isHolderNow();
+    b.className = `btn sm hunt-alerts ${live ? 'acc' : ''}`;
+    b.setAttribute('aria-pressed', String(live));
+    b.innerHTML = `${icon(live ? 'bolt' : 'lock')}${live ? 'Alerts on' : 'Whale alerts'}`;
+  }
+  function notify(text) {
+    toast(text, 'info', 9000);
+    try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Oravis Whale Hunt', { body: text, icon: '/img/logo.svg' }); } catch { /* optional */ }
+  }
+  let seenView = '';
+  function checkAlerts(list) {
+    const view = `${st.coin}|${st.tier}|${st.sort}`;
+    if (view !== seenView) { seen = null; seenView = view; } // a new filter is not a new whale
+    const now = new Map(list.map((p) => [`${p.address}|${p.coin}`, p]));
+    if (alertsOn && isHolderNow() && seen) {
+      const out = [];
+      for (const [k, p] of now) {
+        const was = seen.get(k);
+        if (p.tier === 'critical' && was && was.tier !== 'critical') out.push(`${p.coin} ${p.side} ${usd(p.notional)} is now ${pct(p.distance, 1)} from liquidation (${shortAddr(p.address)})`);
+        else if (!was && p.notional >= 1e6) out.push(`New ${p.coin} ${p.side} whale: ${usd(p.notional)}, liquidation ${p.distance != null ? `${pct(p.distance, 1)} away` : 'not set'}`);
+      }
+      out.slice(0, 3).forEach(notify);
+      if (out.length > 3) notify(`${out.length - 3} more whale moves in view`);
+    }
+    seen = now;
+  }
+  offs.push(on(root, 'click', '[data-alerts]', async () => {
+    await loadMyOrvs().catch(() => null);
+    if (!isHolderNow()) {
+      toast(`Whale alerts are on the holder desk: ${fmtOrvs(orvs.info?.holderMin)} $ORVS held or staked.${state.wallet.address ? '' : ' Connect a wallet first.'}`, 'info', 7000);
+      return;
+    }
+    alertsOn = !alertsOn;
+    localStorage.setItem(ALERT_KEY, alertsOn ? '1' : '0');
+    if (alertsOn && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    toast(alertsOn ? 'Whale alerts on: new $1M+ positions and fresh critical cliffs in this view' : 'Whale alerts off', 'info');
+    paintAlertBtn();
+  }));
+  const unOrvs = sub('orvs', paintAlertBtn);
+  loadOrvs().then(() => { paintAlertBtn(); return loadMyOrvs(); }).catch(() => null);
+
   paintTicket();
   if (st.focus) loadXray(st.focus);
   const stop = every(5000, () => load());
@@ -393,6 +447,7 @@ export default async function render(root, { query, isCurrent }) {
   return () => {
     stop();
     unTick();
+    unOrvs();
     offs.forEach((f) => f());
   };
 }

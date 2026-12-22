@@ -91,7 +91,7 @@ const toRaw = (tokens, decimals) => BigInt(Math.round(tokens)) * 10n ** BigInt(d
 export const units = (raw, decimals) => Number(BigInt(raw)) / 10 ** decimals;
 
 /** Token and staking contract facts, refreshed every 5 minutes. */
-export const orvsMeta = cached(5 * 60e3, async () => {
+export const orvsMeta = cached(60e3, async () => {
   const { token, staking } = config.orvs;
   const [dec, sym, supply, cooldown, open, totalStaked, stakingToken] = await ethCalls([
     call(token, SEL.decimals), call(token, SEL.symbol), call(token, SEL.totalSupply),
@@ -129,8 +129,8 @@ function standing(meta, address, heldRaw, stakedRaw, extra = {}) {
   return r;
 }
 
-/** One wallet's $ORVS standing: balance, stake, cooldown and the utilities it unlocks. Cached for 30 seconds. */
-export const holdings = cached(30e3, async (addr) => {
+/** One wallet's $ORVS standing straight from the chain: balance, stake, cooldown and the utilities it unlocks. */
+export async function readHoldings(addr) {
   if (!orvsLive()) throw new Error('$ORVS is not configured on this server');
   const address = String(addr).toLowerCase();
   if (!isAddress(address)) throw new Error('invalid address');
@@ -141,7 +141,20 @@ export const holdings = cached(30e3, async (addr) => {
     cooling: units(cooling, meta.decimals), coolingRaw: cooling.toString(), heldRaw: BigInt(bal).toString(), stakedRaw: staked.toString(),
     unlockAt: Number(unlockAt) * 1000 || null, since: Number(since) * 1000 || null,
   });
-});
+}
+
+/** readHoldings, cached for 30 seconds per wallet. fresh=true reads the chain now and replaces the cached reading. */
+const reads = new Map(); // address -> { at, p }
+export function holdings(addr, { fresh = false } = {}) {
+  const a = String(addr || '').toLowerCase();
+  const hit = reads.get(a);
+  if (!fresh && hit && Date.now() - hit.at < 30e3) return hit.p;
+  const p = readHoldings(a);
+  reads.set(a, { at: Date.now(), p });
+  if (reads.size > 5000) reads.delete(reads.keys().next().value);
+  p.catch(() => { if (reads.get(a)?.p === p) reads.delete(a); });
+  return p;
+}
 
 /** The last reading for a wallet without touching the chain (null when it was never read). */
 export const lastHoldings = (addr) => holdingsCache.get(String(addr || '').toLowerCase()) || null;

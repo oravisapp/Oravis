@@ -1,7 +1,8 @@
 // Arbitrage: Dutch-book scanner over complete multi-outcome partitions, with an equivalence matrix and a basket ticket.
 import { $, esc, every, on } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { api } from '../core/store.js';
+import { api, sub } from '../core/store.js';
+import { orvs, loadOrvs, loadMyOrvs, orvsOn, isHolderNow, fmtOrvs } from '../core/orvs.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { usd, cents, num, ago, left, clamp } from '../core/format.js';
 import { setQuery } from '../core/router.js';
@@ -87,13 +88,16 @@ export default async function render(root, { query, isCurrent }) {
     n.querySelector('.val').innerHTML = val;
     n.querySelector('.sub').innerHTML = sub;
   };
-  const parts = () => {
+  const allParts = () => {
     let list = st.data?.partitions || [];
     if (st.filter === 'actionable') list = list.filter((p) => p.actionable);
     const sorters = { edge: (a, b) => b.bestBps - a.bestBps, vol: (a, b) => (b.volume24 || 0) - (a.volume24 || 0), depth: (a, b) => b.setNotional - a.setNotional };
     return [...list].sort(sorters[st.sort]);
   };
-  const selected = () => (st.data?.partitions || []).find((p) => p.eventId === st.sel) || null;
+  // Wallets below the $ORVS holder minimum see the top sets in the current sort; holders see the full scan.
+  const capped = () => orvsOn() && !isHolderNow();
+  const parts = () => (capped() ? allParts().slice(0, orvs.info.arbFreeSets || 3) : allParts());
+  const selected = () => parts().find((p) => p.eventId === st.sel) || null;
 
   /* ---------------------------------------------------------- partitions */
   const barHTML = (p) => {
@@ -136,8 +140,9 @@ export default async function render(root, { query, isCurrent }) {
     const list = parts();
     const head = `<div class="ch"><span class="ic">${icon('scale')}</span><div class="grow"><h3>Dutch-book partition dislocations</h3><div class="hint">Mutually exclusive outcome sets where exactly one leg pays $1</div></div><span class="tag hide-s">Exact $1.00 solvency</span></div>`;
     if (!st.data) { els.list.innerHTML = head + (st.err ? empty(`Scan failed: ${esc(st.err)}`, 'alert') : skelRows(6, 30)); return; }
+    const hidden = allParts().length - list.length;
     els.list.innerHTML = head + (list.length
-      ? `<div class="arb-parts">${list.map(partHTML).join('')}</div>`
+      ? `<div class="arb-parts">${list.map(partHTML).join('')}</div>${hidden > 0 ? `<div class="cb"><div class="notice arb-lock">${icon('lock')}<div><b>${num(hidden)} more ${hidden === 1 ? 'set is' : 'sets are'} on the holder desk.</b> Wallets holding ${fmtOrvs(orvs.info?.holderMin)} $ORVS, in the wallet or staked, see the full scan. <a href="/stake">Stake or hold $ORVS ${icon('arrowR')}</a></div></div></div>` : ''}`
       : empty(st.filter === 'actionable' ? 'No partition clears a positive edge right now: every scanned set prices at or above $1 at the asks and at or below $1 at the bids. Switch to All to watch the closest ones.' : 'No complete multi-outcome partitions are open right now.', 'scale'));
   };
 
@@ -231,9 +236,9 @@ export default async function render(root, { query, isCurrent }) {
       if (!isCurrent()) return;
       st.data = d;
       st.err = '';
-      const has = d.partitions.some((p) => p.eventId === st.sel);
+      const has = parts().some((p) => p.eventId === st.sel);
       if (firstFocus) { st.focusMissing = !has; firstFocus = false; }
-      if (!has) st.sel = parts()[0]?.eventId || d.partitions[0]?.eventId || null;
+      if (!has || !selected()) st.sel = parts()[0]?.eventId || d.partitions[0]?.eventId || null;
       els.ticket.dataset.k = '';
     } catch (e) {
       if (!isCurrent()) return;
@@ -282,6 +287,9 @@ export default async function render(root, { query, isCurrent }) {
     on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); try { await load(); } catch (err) { toastErr(err); } b.classList.remove('loading'); }),
   ];
 
+  const unOrvs = sub('orvs', () => { if (isCurrent() && st.data) { if (!selected()) st.sel = parts()[0]?.eventId || null; paintAll(); } });
+  offs.push(unOrvs);
+  loadOrvs().then(() => loadMyOrvs().catch(() => null));
   await load();
   if (!isCurrent()) return () => offs.forEach((f) => f());
   startAuto();

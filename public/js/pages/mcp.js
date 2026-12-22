@@ -7,6 +7,7 @@ import { api, me } from '../core/store.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast } from '../core/overlay.js';
 import { apiOrigin, apiIsLocal, HASH } from '../core/router.js';
+import { loadOrvs, fmtOrvs } from '../core/orvs.js';
 
 export const title = 'MCP Server';
 
@@ -81,8 +82,14 @@ export default async function render(root, { query, isCurrent }) {
     ${HASH ? (apiIsLocal()
       ? `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This site is static, so the MCP server runs inside your browser and the playground answers from this page. There is no public MCP endpoint yet. To connect Claude Desktop or another agent, run the Node server from the repository (<code class="inl">npm start</code>) and use its <code class="inl">/mcp</code> URL.</div></div>`
       : `<div class="notice acc" style="margin-bottom:14px">${icon('info')}<div>This single-file copy runs the MCP server inside your browser, so the playground answers from this page. AI clients such as Claude Desktop connect to the deployed Node server's <code class="inl">/mcp</code> URL instead.</div></div>`) : ''}
+    <div id="mcpLimits"></div>
     <div id="mcpBody"></div>
   </div>`;
+  loadOrvs().then((i) => {
+    const el = $('#mcpLimits', root);
+    if (!el || !i.live) return;
+    el.innerHTML = `<div class="notice" style="margin-bottom:14px">${icon('bolt')}<div><b>Rate limits.</b> An Oravis server answers ${i.mcpLimits.anon} tool calls a minute per caller, and ${i.mcpLimits.holder} for wallets holding ${fmtOrvs(i.holderMin)} $ORVS (held or staked). Sign in with the wallet (<code class="inl">POST /api/auth/nonce</code>, then <code class="inl">/api/auth/verify</code>) and send the session token as <code class="inl">Authorization: Bearer</code>.</div></div>`;
+  });
 
   function statsHTML() {
     return stat('MCP transport', PROTOCOL, 'HTTP · JSON-RPC 2.0', { dot: true })

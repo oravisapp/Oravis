@@ -7,6 +7,7 @@ import { signAction, requireAuth } from '../core/wallet.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { toast, toastErr } from '../core/overlay.js';
 import { num, ago, dateUTC, shortAddr } from '../core/format.js';
+import { loadOrvs, loadMyOrvs, checkOrvs, orvsLine } from '../core/orvs.js';
 
 export const title = 'Builder Studio';
 
@@ -166,6 +167,7 @@ export default async function render(root, { isCurrent }) {
           <div class="kv"><span>Oracle source</span><span class="ellipsis cr-kvv">${esc(host(url) || 'HTTPS public page')}</span></div>
           <div class="kv"><span>Status after signing</span><span>In review</span></div>
         </div>
+        ${orvsLine('lock', 'Proposing a market')}
         <button class="btn ${a ? 'primary' : 'white'} block lg" type="submit" form="crForm">${icon(a ? 'key' : 'wallet')}${a ? 'Sign &amp; submit proposal' : 'Connect wallet to submit'}</button>
         <div class="notice warn cr-soon">${icon('clock')}<div><b>On-chain deployment: Coming soon.</b> The market factory contract is not deployed yet. Proposals are signed, stored and ranked by community votes today.</div></div>
       </div>`;
@@ -317,6 +319,7 @@ export default async function render(root, { isCurrent }) {
     const btn = $('#crPrev button[type=submit]', root);
     btn?.classList.add('loading');
     try {
+      if (!(await checkOrvs('lock', 'Proposing a market'))) return;
       const { message, signature } = await signAction('Market Proposal', [question]);
       await api('proposals', { method: 'POST', body: { question, category: st.cat, horizonDays: st.horizon, openingYes: st.yes, verifyUrl, criteria, ticker, message, signature } });
       toast('Proposal signed and submitted: +60 pts');
@@ -333,7 +336,8 @@ export default async function render(root, { isCurrent }) {
   offs.push(on(form, 'keydown', 'input', (e) => { if (e.key === 'Enter') e.preventDefault(); }));
 
   const onAuth = () => { if (isCurrent()) { paintPreview(); load(); } };
-  offs.push(sub('session', onAuth), sub('user', () => isCurrent() && paintPreview()));
+  offs.push(sub('session', onAuth), sub('user', () => isCurrent() && paintPreview()), sub('orvs', () => isCurrent() && paintPreview()));
+  loadOrvs().then(() => loadMyOrvs()).catch(() => null);
   let bpReady = bps.length > 0;
   offs.push(sub('tick', () => { if (!bpReady && isCurrent()) { bps = paintBp(); bpReady = bps.length > 0; } }));
 

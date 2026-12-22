@@ -2,6 +2,7 @@
 import { $, esc, every, on, avatar, copyText, debounce } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api, state, me, sub } from '../core/store.js';
+import { loadOrvs, loadMyOrvs, checkOrvs, orvsLine } from '../core/orvs.js';
 import { pageHead, stat, seg, setSeg, empty, skelRows } from '../core/ui.js';
 import { usd, cents, num, ago, left, shortAddr } from '../core/format.js';
 import { mimg } from '../core/blocks.js';
@@ -68,6 +69,7 @@ export default async function render(root, { query, isCurrent }) {
               <textarea class="textarea duel-note" id="duelNote" rows="2" maxlength="140" placeholder="Why you are right, in one line (optional)"></textarea>
             </div>
             <div id="duelSum"></div>
+            <div id="duelPass"></div>
             <button class="btn primary block lg" type="submit" id="duelGo" disabled>${icon('swords')}Sign &amp; open duel</button>
             <div class="notice">${icon('info')}<div>Duels are played for reputation points and settle on the market’s resolution. <b>USDC stakes in on-chain escrow are coming soon</b>; nothing is staked or traded today.</div></div>
           </form>
@@ -185,6 +187,8 @@ export default async function render(root, { query, isCurrent }) {
   };
   const paintPick = () => {
     const p = st.pick;
+    const pass = $('#duelPass', root);
+    if (pass) pass.innerHTML = orvsLine('holder', 'Opening or accepting a duel');
     els.go.disabled = !p || st.busy;
     if (!p) {
       els.pick.innerHTML = '';
@@ -316,6 +320,7 @@ export default async function render(root, { query, isCurrent }) {
     on(root, 'submit', '#duelForm', async (e) => {
       e.preventDefault();
       if (!st.pick || st.busy) return;
+      if (!(await checkOrvs('holder', 'Opening a duel'))) return;
       st.busy = true;
       els.go.classList.add('loading');
       els.go.disabled = true;
@@ -344,6 +349,7 @@ export default async function render(root, { query, isCurrent }) {
       b.classList.add('loading');
       try {
         if (!(await requireAuth())) return;
+        if (!(await checkOrvs('holder', 'Accepting a duel'))) return;
         const d = (st.duels || []).find((x) => x.id === b.dataset.accept);
         if (d && same(d.creator?.address, state.session?.address)) throw new Error('You cannot accept your own duel');
         const r = await api(`duels/${encodeURIComponent(b.dataset.accept)}/accept`, { method: 'POST' });
@@ -366,6 +372,8 @@ export default async function render(root, { query, isCurrent }) {
     on(root, 'click', '[data-refresh]', async (e, b) => { b.classList.add('loading'); await Promise.all([loadDuels(), loadHot()]); b.classList.remove('loading'); }),
   ];
   const unUser = sub('user', () => paintList());
+  const unOrvs = sub('orvs', () => { if (isCurrent()) paintPick(); });
+  loadOrvs().then(() => loadMyOrvs()).catch(() => null);
 
   paintRules();
   if (query.market) pickById(query.market, query.side === '1' ? 1 : 0);
@@ -384,6 +392,7 @@ export default async function render(root, { query, isCurrent }) {
     stopDuels();
     stopHot();
     unUser();
+    unOrvs();
     offs.forEach((f) => f());
   };
 }
