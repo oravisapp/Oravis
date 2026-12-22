@@ -51,23 +51,51 @@ const call = (to, sel, arg) => ({ to, data: sel + (arg ? word(arg) : '') });
 const words = (hex) => (String(hex || '0x').slice(2).match(/.{64}/g) || []).map((w) => BigInt('0x' + w));
 
 let rpcId = 1;
-/** eth_call for each { to, data }, sent as JSON-RPC batches. Returns the result hex of each call, in order. */
-export async function ethCalls(calls) {
-  const out = [];
-  for (let i = 0; i < calls.length; i += 40) {
-    const chunk = calls.slice(i, i + 40);
+// The chain's own public RPC rate-limits shared egress IPs (a Cloudflare Worker gets HTTP 429 there), so reads fall
+// back to dRPC's keyless public endpoint for Robinhood Chain. Its free plan takes at most 3 calls per batch.
+const RPC_FALLBACKS = [{ url: 'https://robinhood.drpc.org', batch: 3 }];
+const endpoints = () => {
+  const list = [{ url: config.chain.rpc, batch: 40 }, { url: config.chain.publicRpc, batch: 40 }, ...RPC_FALLBACKS];
+  return list.filter((e, i) => e.url && list.findIndex((x) => x.url === e.url) === i);
+};
+const benched = new Map(); // url -> time until which it is skipped after failing
+
+async function batchOn({ url, batch }, calls) {
+  const parts = [];
+  for (let i = 0; i < calls.length; i += batch) parts.push(calls.slice(i, i + batch));
+  const answers = await Promise.all(parts.map(async (chunk) => {
     const ids = chunk.map(() => rpcId++);
     const body = chunk.map((c, k) => ({ jsonrpc: '2.0', id: ids[k], method: 'eth_call', params: [{ to: c.to, data: c.data }, 'latest'] }));
-    const res = await fetchJSON(config.chain.rpc, { method: 'POST', body, timeout: 9000, retries: 1 });
+    const res = await fetchJSON(url, { method: 'POST', body, timeout: 8000, retries: 0 });
     if (!Array.isArray(res)) throw new Error(res?.error?.message || 'Robinhood Chain RPC did not answer the batch');
     const byId = new Map(res.map((r) => [r.id, r]));
-    for (const k of ids) {
+    return ids.map((k) => {
       const r = byId.get(k);
       if (!r || r.error) throw new Error(r?.error?.message || 'Robinhood Chain RPC call failed');
-      out.push(r.result);
+      return r.result;
+    });
+  }));
+  return answers.flat();
+}
+
+/** eth_call for each { to, data }, sent as JSON-RPC batches. Returns the result hex of each call, in order. */
+export async function ethCalls(calls) {
+  if (!calls.length) return [];
+  const all = endpoints();
+  const now = Date.now();
+  const order = [...all.filter((e) => !(benched.get(e.url) > now)), ...all.filter((e) => benched.get(e.url) > now)];
+  let first;
+  for (const e of order) {
+    try {
+      const out = await batchOn(e, calls);
+      benched.delete(e.url);
+      return out;
+    } catch (err) {
+      first ||= err;
+      benched.set(e.url, Date.now() + 5 * 60e3);
     }
   }
-  return out;
+  throw first;
 }
 
 function decodeString(hex) {
