@@ -16,8 +16,8 @@
     "build:worker": "node worker/build.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
-    "@noble/curves": "^2.5.1",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.5.1",
     "compression": "^1.8.2",
     "express": "^4.22.3",
